@@ -1,6 +1,5 @@
 <p align="center">
-  <b>OpenRosWarehouse</b><br>
-  <sub>ROS 2 Warehouse UGV Platform</sub>
+  <b>Contents</b>
 </p>
 
 <p align="center">
@@ -9,9 +8,7 @@
 
 <hr>
 
-<p align="center">
-  <b>Documentation</b>
-</p>
+
 
 <p>
   <b><a href="User-Manual">User Manual</a></b><br>
