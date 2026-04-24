@@ -2,6 +2,8 @@
 <p align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&height=170&text=OpenRosWarehouse&fontAlign=50&fontAlignY=38&desc=ROS%202%20Warehouse%20UGV%20Software%20Platform&descAlign=50&descAlignY=60" width="100%" alt="OpenRosWarehouse header">
 </p>
+<h2 align="center"> Documentation: v1.0.0-beta </h2>
+
 <p align="center">
   <b>Developed at NEXT Robotics Lab Co., Ltd.</b>
 </p>
