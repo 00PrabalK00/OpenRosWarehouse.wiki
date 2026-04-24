@@ -104,7 +104,7 @@ This guide focuses on:
       <p><b>Coming soon</b></p>
     </td>
     <td align="center">
-      <h3>Shelf System</h3>
+      <h3>Docking System</h3>
       <p>Understand shelf detection, pose refinement, insertion and validation logic.</p>
       <p><b>Coming soon</b></p>
     </td>
