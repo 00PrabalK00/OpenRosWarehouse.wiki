@@ -1,19 +1,13 @@
-# OpenRosWarehouse Wiki
-
-<p align="center">
-  <img src="https://lh3.googleusercontent.com/p/AF1QipOXVCpP2ZmDP12C4koGDvYlBJEqTRObA4TiXWUJ=w980-h200-n-k-no-nu" width="100%" alt="NEXT Robotics Lab">
-</p>
 
 <p align="center">
   <img src="https://capsule-render.vercel.app/api?type=waving&height=170&text=OpenRosWarehouse&fontAlign=50&fontAlignY=38&desc=ROS%202%20Warehouse%20UGV%20Software%20Platform&descAlign=50&descAlignY=60" width="100%" alt="OpenRosWarehouse header">
 </p>
-
 <p align="center">
   <b>Developed at NEXT Robotics Lab Co., Ltd.</b>
 </p>
 
 <p align="center">
-  <b>ROS 2 based warehouse UGV software for robot operation, maps, missions, shelf workflows, safety logic and developer tools.</b>
+  <b>ROS 2 based warehouse UGV software for robot operation, maps, missions, docking workflows, safety logic and developer tools.</b>
 </p>
 
 <p align="center">
@@ -37,35 +31,6 @@
   The platform connects the operator interface, warehouse map data, robot missions, navigation logic, shelf workflows, safety behavior and developer tools into one software system.
 </p>
 
-<br>
-
-<h2>Documentation Paths</h2>
-
-<table>
-  <tr>
-    <td align="center" width="50%">
-      <h2>User Manual</h2>
-      <p>
-        For operators, testers and users who need to understand how to use the robot software without reading the source code.
-      </p>
-      <p>
-        <a href="User-Manual"><b>Open User Manual</b></a>
-      </p>
-    </td>
-    <td align="center" width="50%">
-      <h2>Developers Guide</h2>
-      <p>
-        For developers working on ROS 2 nodes, system architecture, integrations, launch files, debugging and future extensions.
-      </p>
-      <p>
-        <a href="Developers-Guide"><b>Open Developers Guide</b></a>
-      </p>
-    </td>
-  </tr>
-</table>
-
-<br>
-
 <h2>System Flow</h2>
 
 ```text
@@ -81,16 +46,7 @@ Shelf Logic, Tools and Robot Workflows
         ↓
 Warehouse UGV
 ```
-
-OpenRosWarehouse acts as the software bridge between the person using the robot and the physical warehouse UGV.
-
-The UI gives access to the robot system.  
-The backend sends requests into ROS 2.  
-The core nodes decide how each request should be handled.  
-The navigation, map, mission, safety and shelf systems execute the robot workflow.
-
 <br>
-
 <h2>Platform Areas</h2>
 
 <table>
@@ -172,48 +128,5 @@ This section will explain the internal architecture, ROS 2 packages, node respon
 
 </details>
 
-<details>
-<summary><b>Documentation status</b></summary>
 
-This wiki will be built page by page.
 
-Only the landing page is being created first.  
-The User Manual and Developers Guide will be created as main entry pages next.  
-Individual module pages should be added later only when each part of the software is ready to document properly.
-
-</details>
-
-<br>
-
-<h2>Quick Links</h2>
-
-<p align="center">
-  <a href="User-Manual">
-    <img src="https://img.shields.io/badge/User%20Manual-Start%20Here-blue?style=for-the-badge">
-  </a>
-  <a href="Developers-Guide">
-    <img src="https://img.shields.io/badge/Developers%20Guide-Start%20Here-green?style=for-the-badge">
-  </a>
-</p>
-
-<br>
-
-<h2>OpenRosWarehouse at a Glance</h2>
-
-```text
-UI
-↓
-Backend
-↓
-ROS 2 Core Nodes
-↓
-Navigation, Missions, Maps and Safety
-↓
-Shelf Workflows and Tools
-↓
-Robot
-```
-
-<p align="center">
-  <b>This page is the entry point. The rest of the wiki should grow gradually as the software becomes stable.</b>
-</p>
