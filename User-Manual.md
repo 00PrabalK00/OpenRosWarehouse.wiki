@@ -121,7 +121,7 @@ For ROS 2 packages, node architecture, launch files, backend logic, controller b
     <td align="center" width="33%">
       <h3>Interface Overview</h3>
       <p>Start here to understand the main screens, buttons and software layout.</p>
-      <p><b>Coming soon</b></p>
+      <p><b><a href="Home-Tab">Open Home Tab Guide</a></b></p>
     </td>
     <td align="center" width="33%">
       <h3>Robot Connection</h3>

@@ -43,6 +43,7 @@
 
 <br>
 
+<a href="Home-Tab">Home Tab</a><br>
 <a href="Interface-Overview">Interface Overview</a><br>
 <a href="Robot-Connection">Robot Connection</a><br>
 <a href="Map-Usage">Map Usage</a><br>
