@@ -9,8 +9,6 @@
 
 <hr>
 
-
-
 <p>
   <b><a href="User-Manual">User Manual</a></b><br>
   <sub>Operator docs</sub>
@@ -18,8 +16,25 @@
 
 <p>
   <b><a href="Developers-Guide">Developers Guide</a></b><br>
-  <sub>Technical docs</sub>
+  <sub>Developer docs hub</sub>
 </p>
+
+<hr>
+
+<details open>
+<summary><b>Developer Manual</b></summary>
+
+<br>
+
+<a href="Developer-Manual-Repository-Overview">Repository Overview</a><br>
+<a href="Developer-Manual-Runtime-And-Launch">Runtime And Launch</a><br>
+<a href="Developer-Manual-ROS2-Nodes-And-Interfaces">ROS 2 Nodes And Interfaces</a><br>
+<a href="Developer-Manual-Subsystems-And-Algorithms">Subsystems And Algorithms</a><br>
+<a href="Developer-Manual-Build-Test-And-Workflow">Build, Test, And Workflow</a><br>
+<a href="Developer-Manual-Debugging-And-Safe-Modification">Debugging And Safe Modification</a><br>
+<a href="Developer-Manual-Integration-Risks-And-Roadmap">Integration, Risks, And Roadmap</a>
+
+</details>
 
 <hr>
 
@@ -39,47 +54,6 @@
 
 <hr>
 
-<details open>
-<summary><b>Developers Guide</b></summary>
-
-<br>
-
-<a href="System-Architecture">System Architecture</a><br>
-<a href="Repository-Structure">Repository Structure</a><br>
-<a href="Core-Nodes">Core Nodes</a><br>
-<a href="Navigation-Flow">Navigation Flow</a><br>
-<a href="Map-Zone-and-Path-Architecture">Map Zone and Path Architecture</a><br>
-<a href="Docking-System">Docking System</a><br>
-<a href="Safety-Layer">Safety Layer</a><br>
-<a href="Web-UI-Backend">Web UI Backend</a><br>
-<a href="Debugging-Tools">Debugging Tools</a>
-
-</details>
-
-<hr>
-
-<details>
-<summary><b>Platform Areas</b></summary>
-
-<br>
-
-Maps<br>
-Zones and Paths<br>
-Missions<br>
-Navigation<br>
-Docking<br>
-Safety<br>
-Web UI<br>
-Developer Tools
-
-</details>
-
-<hr>
-
 <p align="center">
   <a href="https://github.com/00PrabalK00/OpenRosWarehouse"><b>GitHub Repository</b></a>
-</p>
-
-<p align="center">
-  <sub><b>Developed at NEXT Robotics Lab Co., Ltd.</b></sub>
 </p>

@@ -1,132 +1,56 @@
 # Developers Guide
 
-<p align="center">
-  <img src="https://capsule-render.vercel.app/api?type=waving&height=170&text=Developers%20Guide&fontAlign=50&fontAlignY=38&desc=OpenRosWarehouse%20Technical%20Documentation&descAlign=50&descAlignY=60" width="100%" alt="OpenRosWarehouse Developers Guide header">
-</p>
+This page is the entry point for the developer documentation for `OpenRosWarehouse`.
 
-<p align="center">
-  <b>Technical documentation for the OpenRosWarehouse ROS 2 warehouse UGV software platform.</b>
-</p>
+The manual is split across linked pages so future maintainers can move through the system by concern instead of scrolling one oversized page.
 
-<p align="center">
-  <a href="Home">
-    <img src="https://img.shields.io/badge/Back%20to-Wiki%20Home-blue?style=for-the-badge">
-  </a>
-  <a href="User-Manual">
-    <img src="https://img.shields.io/badge/Open-User%20Manual-green?style=for-the-badge">
-  </a>
-</p>
+## Reading Map
 
-<br>
+1. [Developer Manual: Repository Overview](Developer-Manual-Repository-Overview)
+2. [Developer Manual: Runtime And Launch](Developer-Manual-Runtime-And-Launch)
+3. [Developer Manual: ROS 2 Nodes And Interfaces](Developer-Manual-ROS2-Nodes-And-Interfaces)
+4. [Developer Manual: Subsystems And Algorithms](Developer-Manual-Subsystems-And-Algorithms)
+5. [Developer Manual: Build, Test, And Workflow](Developer-Manual-Build-Test-And-Workflow)
+6. [Developer Manual: Debugging And Safe Modification](Developer-Manual-Debugging-And-Safe-Modification)
+7. [Developer Manual: Integration, Risks, And Roadmap](Developer-Manual-Integration-Risks-And-Roadmap)
 
-<h2 align="center">Developer Documentation Hub</h2>
+## Suggested Paths
 
-<p align="center">
-  This page is the starting point for developers working on OpenRosWarehouse.
-</p>
+For a new developer:
 
-<p align="center">
-  It explains how the software is organized, how the ROS 2 packages connect, how the robot logic flows through the system and where future technical pages will be added.
-</p>
+1. [Repository Overview](Developer-Manual-Repository-Overview)
+2. [Runtime And Launch](Developer-Manual-Runtime-And-Launch)
+3. [ROS 2 Nodes And Interfaces](Developer-Manual-ROS2-Nodes-And-Interfaces)
 
-<br>
+For navigation, missions, docking, or safety work:
 
----
+1. [Runtime And Launch](Developer-Manual-Runtime-And-Launch)
+2. [ROS 2 Nodes And Interfaces](Developer-Manual-ROS2-Nodes-And-Interfaces)
+3. [Subsystems And Algorithms](Developer-Manual-Subsystems-And-Algorithms)
+4. [Debugging And Safe Modification](Developer-Manual-Debugging-And-Safe-Modification)
 
-## Purpose of this guide
+For UI or backend work:
 
-The Developers Guide is for anyone who needs to understand the internal structure of OpenRosWarehouse.
+1. [Repository Overview](Developer-Manual-Repository-Overview)
+2. [ROS 2 Nodes And Interfaces](Developer-Manual-ROS2-Nodes-And-Interfaces)
+3. [Subsystems And Algorithms](Developer-Manual-Subsystems-And-Algorithms)
+4. [Build, Test, And Workflow](Developer-Manual-Build-Test-And-Workflow)
 
-This includes ROS 2 developers, UI developers, robot integration engineers and anyone extending the warehouse robot software stack.
+For architecture cleanup or project planning:
 
-This guide focuses on:
+1. [Integration, Risks, And Roadmap](Developer-Manual-Integration-Risks-And-Roadmap)
+2. Cross-reference the owning packages in [Repository Overview](Developer-Manual-Repository-Overview)
 
-<table>
-  <tr>
-    <td><b>Architecture</b></td>
-    <td>How the main software layers connect together</td>
-  </tr>
-  <tr>
-    <td><b>ROS 2 packages</b></td>
-    <td>What each package is responsible for</td>
-  </tr>
-  <tr>
-    <td><b>Node flow</b></td>
-    <td>How robot commands move through the system</td>
-  </tr>
-  <tr>
-    <td><b>Interfaces</b></td>
-    <td>How messages, services and actions are shared between modules</td>
-  </tr>
-  <tr>
-    <td><b>Debugging</b></td>
-    <td>How to inspect robot state, scans, transforms, maps and runtime behavior</td>
-  </tr>
-  <tr>
-    <td><b>Extension</b></td>
-    <td>How new modules should be added without breaking the existing platform</td>
-  </tr>
-</table>
+## Coverage
 
-<br>
+The linked pages document:
 
----
-
-## Developer entry points
-
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <h3>System Architecture</h3>
-      <p>Understand the full software stack from UI to robot execution.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-    <td align="center" width="33%">
-      <h3>Repository Structure</h3>
-      <p>Understand what each folder and ROS 2 package is responsible for.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-    <td align="center" width="33%">
-      <h3>Core Nodes</h3>
-      <p>Understand the main ROS 2 nodes and their responsibilities.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <h3>Navigation Flow</h3>
-      <p>Understand how navigation requests are received, routed and executed.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-    <td align="center">
-      <h3>Map Architecture</h3>
-      <p>Understand map data, layers, zones, action points and metadata flow.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-    <td align="center">
-      <h3>Docking System</h3>
-      <p>Understand shelf detection, pose refinement, insertion and validation logic.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <h3>Safety Layer</h3>
-      <p>Understand safety gating, command control and motion restriction logic.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-    <td align="center">
-      <h3>Web UI Backend</h3>
-      <p>Understand how the Flask UI backend connects to the ROS 2 system.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-    <td align="center">
-      <h3>Debugging Tools</h3>
-      <p>Understand scan tools, transform tools, relocalization helpers and testing utilities.</p>
-      <p><b>Coming soon</b></p>
-    </td>
-  </tr>
-</table>
-
-<br>
-
+- Package structure and ownership
+- Launch flow and stack management
+- Nodes, topics, services, actions, and TF assumptions
+- Missions, maps, zones, safety, relocalization, docking, and shelf logic
+- Flask UI backend and ROS bridge integration
+- Hardware and sensor integration points
+- Build, run, testing, rosbag, and debugging workflows
+- Safe modification guidance
+- Technical debt, risks, and a practical roadmap
