@@ -318,11 +318,19 @@ Security notes:
 
 `desktop_app/` is a thin Electron shell:
 
-- `main.js`: stores connection config, probes `/api/stack/health`, opens the robot-hosted UI
-- `preload.js`: exposes safe IPC methods
+- `main.js`: stores connection config, probes `/api/stack/health`, opens the robot-hosted UI, and now persists desktop-only Settings toggles such as `autoConnect`, `maximizeOnStartup`, and proxy mode in the same `connection.json`
+- `preload.js`: exposes safe IPC methods, including desktop settings reads/writes used by the Settings tab
 - `renderer/connect.js`: connect form logic
 
 It does not replace the backend. It just points a desktop window at the web app.
+
+Developer notes:
+
+- The Settings tab now splits responsibility:
+  - browser-safe preferences stay in `localStorage` inside `index.html`
+  - desktop wrapper preferences are bridged through Electron IPC in `desktop_app/preload.js`
+  - firmware update is a backend hook in `zone_web_ui.py` and only works when `NEXT_FIRMWARE_UPDATE_COMMAND` is defined on the host
+- The File Management card no longer contains export/import stubs. It now exports a JSON bundle containing UI preferences, shortcut bindings, topic mappings, and desktop-shell settings when available.
 
 ## 13. Hardware And Sensor Integration
 
@@ -428,4 +436,3 @@ flowchart LR
 - UI/manual override API: `RosBridge` + `zone_web_ui`
 - Mission interruption on E-stop: `mission_manager`
 - Path interruption on obstacle hold: `zone_manager`
-
