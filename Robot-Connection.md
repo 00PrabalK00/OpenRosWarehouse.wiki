@@ -41,6 +41,9 @@ It now works as a robot connection manager that can:
    - `/dev` for admin control
 4. Open the workspace.
 5. Confirm the robot card shows live status such as map, localization, and network delay.
+<br>
+<img src="images/home-tab/other-images/Quick Connection Flow.png" alt="Quick Connection Flow" width="60%">
+<br>
 
 ---
 

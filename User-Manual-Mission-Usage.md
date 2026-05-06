@@ -17,7 +17,10 @@
 Before starting an autonomous mission, you must ensure the robot is in the correct operating mode.
 
 ### Operating Modes
-- **Manual Mode:** The robot is controlled exclusively via the physical joystick, gamepad, or the on-screen UI joystick. Autonomy is disabled.
+- **Manual Mode:** The robot is controlled exclusively via the physical joystick, gamepad, or the on-screen UI joystick. Autonomy is disabled. When you open the UI joystick, you can also set the speed limit here.
+<br>
+<img src="images/home-tab/other-images/Opens a joystick you can set the speed here.png" alt="Joystick Speed Setting" width="60%">
+<br>
 - **Auto Mode (Stack Mode):** The robot hands control over to the ROS 2 navigation stack. It is now ready to accept autonomous missions.
 
 **Important:** If the robot encounters a critical error or E-Stop, it will automatically drop out of Auto Mode. You must manually intervene, clear the error, and switch back to Auto Mode.
@@ -26,6 +29,10 @@ Before starting an autonomous mission, you must ensure the robot is in the corre
 If the robot is turned on or loses its position, it needs to be localized on the map.
 - **Auto Reloc:** The system attempts to automatically match its current laser scan against the known map.
 - **Manual Reloc:** You manually drag a pose arrow on the 2D map to tell the robot exactly where it is.
+- **MAR (Manual + Auto Reloc):** This feature first lets you do a manual relocation to give the robot a rough starting guess, and then it automatically triggers an auto reloc to snap to the precise position.
+<br>
+<img src="images/home-tab/other-images/Relocation Here we have Auto Reloc Manula Reloc and MAR which first lets u do manual reloc then automatically triggers auto reloc.png" alt="Relocation Options" width="60%">
+<br>
 
 ## 2. Starting Autonomous Navigation
 
@@ -35,11 +42,17 @@ There are three primary ways to send the robot to a destination via the **Home**
 1. Select **Free Nav**.
 2. Click any location on the map.
 3. The robot will use the `Nav2` stack to independently calculate the shortest, safest route around obstacles to reach the goal.
+<br>
+<img src="images/home-tab/free-nav.png" alt="Free Navigation" width="60%">
+<br>
 
 ### Path Mode (Ad-Hoc)
 1. Select **Path Mode**.
 2. Draw a temporary path on the map using waypoints.
 3. Click **Start**. The robot will strictly follow the drawn segments, ignoring shorter free-space routes.
+<br>
+<img src="images/home-tab/other-images/Path modeSaved Path mode.png" alt="Path Mode" width="60%">
+<br>
 
 ### Saved Path Mode
 1. Select **Saved Path Mode**.
@@ -65,3 +78,6 @@ If your robot is equipped with a lifting mechanism (for pallets or shelves), you
 
 - Use the **UP** and **DOWN** buttons to actuate the lift.
 - The UI displays a **Status Word** indicating if the lift is currently "Top", "Bottom", or "Moving".
+<br>
+<img src="images/home-tab/other-images/Lift Control.png" alt="Lift Control" width="60%">
+<br>

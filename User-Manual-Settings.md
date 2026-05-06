@@ -69,6 +69,22 @@ This panel provides real-time readouts straight from the BMS (Battery Management
 - Cell Temperatures.
 - Total Charge Cycles (useful for scheduling maintenance).
 
-## 6. Database Backups
+## 7. ROS 2 Parameters (Advanced)
 
-Administrators can download the live SQLite database directly from the File Management section. This backup contains all Maps, Zones, Paths, Recognition Templates, and User accounts, allowing for easy restoration or deployment to identical robots.
+For advanced tuning and configuration, operators with sufficient permissions can access the Parameter settings:
+
+### Nav2 Parameters
+This section allows for high-level motion tuning without editing configuration files directly.
+- Adjust Cruise Speed, Turn Speed, and Acceleration.
+- Modify the robot's physical footprint and padding for collision avoidance.
+<br>
+<img src="images/home-tab/parameters-nav2.png" alt="Nav2 Parameters" width="60%">
+<br>
+
+### Topic Configuration
+This tab displays the active ROS 2 topics mapped to various UI functions.
+- View bindings for battery, velocity commands, map data, and diagnostics.
+- Useful for verifying the UI is subscribed to the correct data streams after a deployment change.
+<br>
+<img src="images/home-tab/parameters-topic-config.png" alt="Topic Configuration" width="60%">
+<br>
