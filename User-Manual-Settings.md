@@ -78,7 +78,7 @@ This section allows for high-level motion tuning without editing configuration f
 - Adjust Cruise Speed, Turn Speed, and Acceleration.
 - Modify the robot's physical footprint and padding for collision avoidance.
 <br>
-<img src="images/home-tab/parameters-nav2.png" alt="Nav2 Parameters" width="60%">
+<img src="images/home-tab/parameters-nav2.png" alt="Nav2 Parameters" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 
 ### Topic Configuration
@@ -86,5 +86,5 @@ This tab displays the active ROS 2 topics mapped to various UI functions.
 - View bindings for battery, velocity commands, map data, and diagnostics.
 - Useful for verifying the UI is subscribed to the correct data streams after a deployment change.
 <br>
-<img src="images/home-tab/parameters-topic-config.png" alt="Topic Configuration" width="60%">
+<img src="images/home-tab/parameters-topic-config.png" alt="Topic Configuration" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>

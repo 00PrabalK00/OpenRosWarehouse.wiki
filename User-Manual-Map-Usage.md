@@ -22,7 +22,7 @@ The system operates using several visual map layers:
 ### Switching Views
 You can toggle these views using the controls located on the **Home** tab or the **Map Editor** sidebar. The UI allows you to selectively disable layers (like the laser scan or the dotted grid) to reduce visual clutter when editing.
 <br>
-<img src="images/home-tab/other-images/Overview of map modes, dotted maps.png" alt="Map Modes and Dotted Maps" width="60%">
+<img src="images/home-tab/other-images/Overview of map modes, dotted maps.png" alt="Map Modes and Dotted Maps" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 
 ## 2. Managing Zones (Points of Interest)
@@ -33,7 +33,7 @@ Zones are specific, named locations on the map that the robot can navigate to or
 1. Open the **Map Editor** from the main sidebar.
 2. Select the **Zone Tool** (often represented by a map pin or crosshair).
 <br>
-<img src="images/home-tab/other-images/Select the Zone Tool.png" alt="Select Zone Tool" width="60%">
+<img src="images/home-tab/other-images/Select the Zone Tool.png" alt="Select Zone Tool" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 3. Click on the map to place the zone.
 4. The **Properties Panel** will open on the right.
@@ -41,20 +41,23 @@ Zones are specific, named locations on the map that the robot can navigate to or
 ### Zone Classifications
 - **Normal Zone (<span style="color:#60a5fa">Blue</span>):** A standard navigational waypoint.
 <br>
-<img src="images/home-tab/other-images/Normal Zone Blue.png" alt="Normal Zone Blue" width="60%">
+<img src="images/home-tab/other-images/Normal Zone Blue.png" alt="Normal Zone Blue" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 - **Action Zone (<span style="color:#a78bfa">Purple</span>):** A zone linked to a specific physical action, like interacting with a shelf, opening a door, or triggering an external script.
 - **Charge Zone (<span style="color:#ed8936">Amber</span>):** A zone specifically designated for docking with a charging station. Includes a dwell timer for the charging duration.
 
 ### Editing Zones
 Click on any existing zone to open the **Properties Panel**. Here you can:
-- **Change Heading:** Set the exact orientation the robot should face when it arrives at the zone. You can use the dedicated tool on the top bar to set the heading.
 <br>
-<img src="images/home-tab/other-images/Tools are avaliable to set Zone heading , Give Curve to path or clear tool.png" alt="Tools for heading and curve" width="60%">
+<img src="images/home-tab/other-images/Zone Properties Panel.png" alt="Zone Properties Panel" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
+<br>
+- **Change Heading:** Set the exact orientation the robot should face when it arrives at the zone. You can use the dedicated tool on the top bar to set the heading. The top bar also includes a **Curve Tool** for smoothing path segments and a **Clear Tool** to cancel the current selection or drawing action.
+<br>
+<img src="images/home-tab/other-images/Tools are avaliable to set Zone heading , Give Curve to path or clear tool.png" alt="Tools for heading and curve" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 - **Adjust Speed:** Override the robot's default speed when approaching this specific zone. You can open the parameter edit popup for more detailed tuning.
 <br>
-<img src="images/home-tab/other-images/Zones Parameter Edit Popup.png" alt="Zone Parameter Edit Popup" width="60%">
+<img src="images/home-tab/other-images/Zones Parameter Edit Popup.png" alt="Zone Parameter Edit Popup" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 - **Set Pre-points (Action Zones):** For shelf interactions, you can define a "Pre-point" that the robot must reach before starting its precision scan.
 
@@ -66,27 +69,27 @@ Paths define strict navigational routes for the robot, ensuring it follows predi
 1. Open the **Map Editor**.
 2. Select the **Path Drawing Tool**.
 <br>
-<img src="images/home-tab/other-images/Tool to start Drawing a New Path.png" alt="Path Drawing Tool" width="60%">
+<img src="images/home-tab/other-images/Tool to start Drawing a New Path.png" alt="Path Drawing Tool" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 3. Click sequentially on the map to place waypoints.
 <br>
-<img src="images/home-tab/other-images/Path Drawing First Point.png" alt="First Point" width="60%">
+<img src="images/home-tab/other-images/Path Drawing First Point.png" alt="First Point" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 4. Click **Finish** or press `Enter` to finalize the path.
 <br>
-<img src="images/home-tab/other-images/Path Drawing Path Created.png" alt="Path Created" width="60%">
+<img src="images/home-tab/other-images/Path Drawing Path Created.png" alt="Path Created" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 
 ### Path Properties & Segment Overrides
 Clicking on a path opens the **Properties Panel**, where you can manage:
 <br>
-<img src="images/home-tab/other-images/Properties Panel on the Right.png" alt="Properties Panel" width="60%">
+<img src="images/home-tab/other-images/Properties Panel on the Right.png" alt="Properties Panel" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 - **Directionality:** Restrict the path to Unidirectional (one-way), Bidirectional (two-way), or Reverse-only travel.
 - **Loop Modes:** Set the path to loop continuously (Closed Loop) or ping-pong back and forth.
 - **Segment Overrides:** You can click on specific *segments* (the lines between waypoints) to apply granular constraints, such as forcing the robot to slow down on a specific corner.
 <br>
-<img src="images/home-tab/other-images/Loading a path then clicking on the segment lets u edit the segment properties.png" alt="Segment Properties" width="60%">
+<img src="images/home-tab/other-images/Loading a path then clicking on the segment lets u edit the segment properties.png" alt="Segment Properties" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 
 **Managing Saved Paths:**
@@ -96,7 +99,7 @@ In the Saved Paths list, you will see several icons for each path:
 - **Play Icon:** Tells the robot to follow that path immediately.
 - **Trash Icon:** Deletes the path.
 <br>
-<img src="images/home-tab/other-images/Saved Paths Folder Icon Loads a Path Plus icon lets you edit a path the icon next to that tells the bot to follow that path finally last button lets u deltee.png" alt="Saved Path Icons" width="60%">
+<img src="images/home-tab/other-images/Saved Paths Folder Icon Loads a Path Plus icon lets you edit a path the icon next to that tells the bot to follow that path finally last button lets u deltee.png" alt="Saved Path Icons" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 
 ## 4. Filter Rules (Map Constraints)
@@ -112,7 +115,7 @@ Filter Rules are geometric shapes you draw on the map to restrict the robot's au
 2. Choose your filter type (No-Go, Restricted, Slow).
 3. Draw a polygon or rectangle over the target area.
 <br>
-<img src="images/home-tab/set-map-rules.png" alt="Set Map Rules" width="60%">
+<img src="images/home-tab/set-map-rules.png" alt="Set Map Rules" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 4. (For Slow Zones) Use the Properties Panel to set the exact speed limit percentage.
 
@@ -120,7 +123,7 @@ Filter Rules are geometric shapes you draw on the map to restrict the robot's au
 
 **Layouts** allow you to save the current configuration of Zones, Paths, and Filters as a single "Scene". 
 <br>
-<img src="images/home-tab/other-images/Manage Layouts.png" alt="Manage Layouts" width="60%">
+<img src="images/home-tab/other-images/Manage Layouts.png" alt="Manage Layouts" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 - **Save Layout:** Preserves your current workspace. Useful if your warehouse floor changes significantly between day and night shifts.
 - **Load Layout:** Instantly wipes the current workspace and loads the saved configuration.

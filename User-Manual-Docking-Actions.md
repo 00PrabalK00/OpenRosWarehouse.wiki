@@ -50,7 +50,7 @@ To use a template, you must link it to a physical location on the map using an *
 2. In the Properties Panel, set the **Point Type** to `Shelf`.
 3. A new section will appear allowing you to select your saved template from the library.
 <br>
-<img src="images/home-tab/poi-action-point-docking-settings.png" alt="Docking Settings" width="60%">
+<img src="images/home-tab/poi-action-point-docking-settings.png" alt="Docking Settings" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 4. **Auto Recognition:** Toggle this to `ON` so the robot automatically turns on its sensors when it approaches the zone.
 
@@ -68,6 +68,6 @@ When you send the robot to an Action Zone linked to a Shelf, the following autom
 4. **Insertion:** The robot drives under the shelf.
 5. **Actuation:** The robot triggers the `lift_up` command, running the motor for the exact duration calculated by the **Lift Time Model**.
 <br>
-<img src="images/home-tab/manual-shelf-docking.png" alt="Shelf Docking" width="60%">
+<img src="images/home-tab/manual-shelf-docking.png" alt="Shelf Docking" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
 6. **Completion:** The robot restores standard safety settings and is ready for the next command.
