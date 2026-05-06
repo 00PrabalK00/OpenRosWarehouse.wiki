@@ -449,9 +449,14 @@ From the provided screenshots, the `PARAM` button opens a parameter screen with 
 
 ### Nav2 Params
 
-From `Parameters Tab ( nav2 params )`, this page is used for navigation-related tuning such as:
+From `Parameters Tab ( nav2 params )`, this page is used for navigation-related tuning. It now features **Motion Tuning Quick Cards** for high-level control:
 
-![Parameters Nav2](images/home-tab/parameters-nav2.png)
+- **Cruise Speed**: Primary forward speed limit in m/s.
+- **Turn Speed**: Reduces aggressive cornering when lowered.
+- **Forward Acceleration**: Softens starts and slows ramp-up.
+- **Forward/Turn Deceleration**: Controls braking feel and stop sharpness.
+
+These controls automatically synchronize with `nav2_params.yaml`, `robot.yaml` (for teleop defaults), and the live ROS parameter server. The page also includes:
 
 - footprint mode
 - robot radius

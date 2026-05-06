@@ -157,11 +157,17 @@ Part of the [Developers Guide](Developers-Guide).
   - `/safety/nav2_keepout_active`
   - `/safety/nav2_keepout_direction`
   - `/safety/nav2_speed_limit_percent`
+  - `/safety/debug_markers` (MarkerArray for RVIZ)
 - Services:
   - `safety/emergency_stop`
   - `safety/override`
   - `safety/status`
   - `safety/clear_state`
+- Parameters:
+  - `raw_scan_self_echo_range_m`: ignore echoes within this range for raw scans
+  - `raw_scan_opening_half_angle_deg`: angular width for sector-based raw scan gating
+  - `obstacle_emergency_stop_distance_m`: closer threshold for immediate hard stop
+  - `safety_debug_enabled`: toggles MarkerArray publishing
 - Timers:
   - `safety_check_callback`
   - `_publish_estop_state`
@@ -388,6 +394,7 @@ These are utilities and are not in the main launch path by default.
 | `/scan2` | `sensor_msgs/LaserScan` | rear LiDAR | safety, scan merger, relocalizer |
 | `/scan_combined` | `sensor_msgs/LaserScan` | `scan_merger` | optional safety/UI consumers |
 | `/scan_combined_cloud` | `sensor_msgs/PointCloud2` | `scan_merger` | safety, UI overlay |
+| `/safety/debug_markers` | `visualization_msgs/MarkerArray` | `safety_controller` | RVIZ |
 | `/amcl_pose` | `geometry_msgs/PoseWithCovarianceStamped` | AMCL | safety, UI, relocalizer |
 | `/map` | `nav_msgs/OccupancyGrid` | `map_server` or `slam_toolbox` | UI, keepout publisher, relocalizer |
 | `/plan` | `nav_msgs/Path` | Nav2 | UI |

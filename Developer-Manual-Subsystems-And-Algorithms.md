@@ -73,7 +73,7 @@ Capabilities:
 - Robot-model editor based on simplified link/shape schema.
 - URDF/Xacro generation and validation.
 - Footprint editing.
-- Curated Nav2 parameter editing and advanced overrides.
+- **Enhanced Nav2 Parameter Synchronization**: Curated parameters (Cruise Speed, Turn Speed, Accel) are synchronized across `nav2_params.yaml`, `robot.yaml` (for teleop/zone_manager defaults), and runtime ROS parameters.
 - Deployment snapshots and rollback.
 - Bringup smoke wizard.
 
@@ -111,23 +111,29 @@ Main code:
 
 Algorithm summary:
 
-1. Read incoming command.
+1. Read incoming command and determine intended direction (stopped, forward, reverse, turning).
 2. Read localization confidence from AMCL covariance proxy.
 3. Prefer union point cloud from `scan_merger`; if stale, fall back to raw scans.
-4. Transform points into robot base frame.
-5. Ignore likely body echoes using footprint/body heuristics.
-6. Classify front/rear obstacle distance and TTC.
-7. Determine blocked direction and optional speed scale.
-8. Publish either zeroed command, slowed command, or pass-through command.
-9. Publish state topics for UI and costmap-filter bridge.
+4. **Advanced Scan Filtering**: When using raw scans (e.g., in recessed body pockets), filters out self-echoes using `raw_scan_self_echo_range_m` and `raw_scan_opening_half_angle_deg`.
+5. Transform points into robot base frame.
+6. Ignore likely body echoes using footprint/body heuristics.
+7. **Sector-Based Classification**: Classifies obstacles into 8 sectors (N, NE, E, SE, S, SW, W, NW).
+8. **Motion Component Blocking**: Determines which specific motion components (forward, reverse, left_turn, right_turn) are blocked based on sector occupancy.
+9. **Debug Visualization**: Publishes `MarkerArray` to `/safety/debug_markers` for real-time visualization of safety zones and classification reasons in RVIZ.
+10. Determine blocked direction and optional speed scale.
+11. Publish either zeroed command, slowed command, or pass-through command.
+12. Publish state topics for UI and costmap-filter bridge.
 
 Important thresholds:
 
 - `obstacle_hard_stop_distance_m`
+- `obstacle_emergency_stop_distance_m`
 - `ttc_stop_sec`
 - `ttc_warn_sec`
 - `obstacle_forward_half_angle_deg`
 - `obstacle_rear_half_angle_deg`
+- `raw_scan_self_echo_range_m`
+- `raw_scan_opening_half_angle_deg`
 - `obstacle_min_points`
 
 Edge cases:
@@ -135,6 +141,7 @@ Edge cases:
 - QoS mismatch causes silent blindness.
 - Wrong base frame can misclassify front/rear obstacles.
 - Manual override bypasses obstacle/localization gating except hard E-stop.
+- Self-echoes in recessed lidar pockets can cause phantom stops if filtering is not tuned.
 
 ### 11.2 Dual-LiDAR Scan Merge
 
