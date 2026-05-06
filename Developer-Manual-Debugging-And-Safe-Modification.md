@@ -303,3 +303,92 @@ Update:
 - this manual
 - `wiki/Home.md` if the operational entry points change
 - `src/ui_ws/README.md` only after confirming it still reflects the live architecture
+
+## 19. QA & Manual Testing Checklist
+
+This checklist tracks the functional verification of the robot stack, including manual controls, autonomy, and configuration subsystems.
+
+### 19.1 Basic Hardware & Control
+- **Relocation:**
+  - [x] Manual Reloc
+  - [x] Auto Reloc
+- **Manual Move:**
+  - [x] Joystick
+  - [x] Mode Change (Stack Mode)
+- **Lift:**
+  - [x] UP and DOWN
+  - [x] Status Word Verification
+- **Battery:**
+  - [x] Verify battery percentage and detail telemetry updates
+
+### 19.2 Navigation & Pathing
+- **Nav Controls:**
+  - [x] Start Nav
+  - [ ] Cancel Nav
+  - [ ] Pause Nav
+- **Home Page / Sidebar:**
+  - [x] Free Nav
+  - [x] Path Mode (Standard & Saved)
+- **Objects & Layouts:**
+  - [x] Path & POI management
+  - [x] Clear/Save/Delete Layouts
+  - [x] Map Switching / Persistence
+- **Autonomy Quality:**
+  - [x] Path Following (Repeatable?)
+  - [ ] Path Following (Smoothness, Lateral/Spin Error)
+  - [x] Zone Following & Constraint Respect (Shortest path, directionality)
+  - [x] POI Property Execution
+
+### 19.3 Map Editing & Rules
+- **2D Map Tools:**
+  - [x] Draw/Erase on Map (Brush sizing)
+  - [x] Dotted Map vs. Truth Map visualization
+  - [ ] Map Stitching
+- **Zones & POIs:**
+  - [x] Point Adding (Normal, Action, Charge)
+  - [x] Point manipulation (Move/Rotate Heading)
+  - [x] Persistence across restarts
+- **Map Rules:**
+  - [x] No Entry, Caution, and Speed filters
+  - [x] Shape addition and persistence
+
+### 19.4 Recognition & Shelf Workflow
+- **Library Management:**
+  - [ ] Template CRUD (Create, Save, Delete)
+  - [ ] Geometry Drawing (Capture Rects, Anchor Points)
+  - [ ] Dimension Persistence (Width/Depth)
+  - [ ] Validation Logic (Blocks invalid saves)
+- **Docking Performance:**
+  - [x] Docking into Shelfs
+  - [x] Collision-free entry/exit (Stress test: 20+ cycles)
+  - [ ] Insertion Alignment (Lateral centering)
+- **Workflow Integration:**
+  - [x] Trigger on Shelf Action Point
+  - [x] Pre-Point Navigation
+  - [x] Shelf Detector Parameter Sync (Width/Depth push)
+  - [x] Fallback to Nearest Path on "SHELF_NOT_DETECTED"
+
+### 19.5 Device Config & System
+- **Component Relaunching:**
+  - [ ] LiDAR Front/Rear individual restart
+  - [ ] IMU / Localization restart
+  - [ ] Shelf Detector enable/disable service
+- **Process Management:**
+  - [ ] PID Tracking / Watchdog verification
+  - [ ] Zombie process cleanup
+- **Hardware Interface:**
+  - [ ] Kinco Motor independent enable/disable
+  - [ ] CAN Health reflection (can0)
+- **Settings:**
+  - [x] Basic (Startup, Translation, Screen Gestures)
+  - [x] Appearance (Skins, Languages, UI Styles)
+  - [x] Hardware Tests working
+
+### 19.6 Diagnostics & Logs
+- **Diagnostics:**
+  - [x] Popup shows active diagnostics
+  - [x] Auto-update on new diagnostic arrival
+- **Logs:**
+  - [x] Issue tracking and event history
+  - [ ] Error clearing through logs
+  - [ ] Severity filtering and persistence
