@@ -19,56 +19,139 @@
 
 <br>
 
+<h2 align="center">User Documentation Hub</h2>
+
+<p align="center">
+  This page is the starting point for people using OpenRosWarehouse from the software interface.
+</p>
+
+<p align="center">
+  The User Manual explains how to use the platform without needing to understand the internal ROS 2 source code.
+</p>
+
+<br>
+
 ---
 
-## 1. Interface & Design System
+## Purpose of this manual
 
-The OpenRosWarehouse interface uses a modern, industrial design system optimized for high-visibility warehouse environments.
+The User Manual is for operators, testers and users who interact with the robot through the OpenRosWarehouse interface.
 
-- **Theme Selection:** Operators can choose between **Dark** (Industrial Default), **Light**, or **Follow System** via the Settings tab.
-- **Global Design Rules:** All buttons, inputs, and controls follow a unified color-coded system:
-    - <span style="color:#60a5fa">**Blue:**</span> Primary actions (Save, Start, Load).
-    - <span style="color:#f87171">**Red:**</span> Destructive actions (Delete, Stop, E-Stop).
-    - <span style="color:#a78bfa">**Purple:**</span> Contextual or metadata actions.
-- **Language Support:** The UI supports on-the-fly language switching (English, Chinese, Thai) with robust Google Translate integration.
+This manual focuses on how to use the system from the outside.
 
-## 2. Properties Panel (Inspector)
+<table>
+  <tr>
+    <td><b>Robot operation</b></td>
+    <td>How to connect to the robot, understand the interface and send robot actions</td>
+  </tr>
+  <tr>
+    <td><b>Map usage</b></td>
+    <td>How to work with warehouse maps, points, zones and paths from the UI</td>
+  </tr>
+  <tr>
+    <td><b>Mission usage</b></td>
+    <td>How to start, monitor and understand robot workflows</td>
+  </tr>
+  <tr>
+    <td><b>Shelf workflows</b></td>
+    <td>How shelf related actions are triggered, monitored and understood from the user side</td>
+  </tr>
+  <tr>
+    <td><b>Settings and parameters</b></td>
+    <td>How to view and update robot settings safely through the interface</td>
+  </tr>
+  <tr>
+    <td><b>Basic troubleshooting</b></td>
+    <td>How to understand common user level problems before calling a developer</td>
+  </tr>
+</table>
 
-When you click on a map object (Path, Zone, or Filter Rule), the **Properties Panel** slides out from the right. It provides deep insights and management tools:
+<br>
 
-- **Path Details:** View path length, segment counts, and endpoints. You can also override path direction (Uni/Bi/Reverse) directly from the inspector.
-- **Zone Details:** View precise coordinates, classification (Action, Charge, Normal), and heading.
-- **Segment Overrides:** For selected path segments, you can apply specific motion or safety constraints.
-- **Filter Rules:** Manage No-Go, Restricted, and Slow zones with visual tags and quick-delete actions.
+---
 
-## 3. Recognition Mode
+## Who should use this manual
 
-**RECOGNITION** mode allows users to define physical assets that the robot can identify using its sensors (LiDAR/Camera).
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <h3>Operators</h3>
+      <p>People controlling the robot during normal warehouse operation.</p>
+    </td>
+    <td align="center" width="33%">
+      <h3>Testers</h3>
+      <p>People checking robot workflows, UI behavior, map logic and shelf actions.</p>
+    </td>
+    <td align="center" width="33%">
+      <h3>Setup Users</h3>
+      <p>People preparing maps, points, paths, parameters and mission data before operation.</p>
+    </td>
+  </tr>
+</table>
 
-- **Library Management:** Create, save, and duplicate templates for Shelves, Pallets, and Chargers.
-- **Critical Dimensions:**
-    - **Shelf Height:** Define the physical height of the shelf from the floor. 
-    - **Physical Modeling:** The UI automatically calculates the **Estimated Lift Time** based on the shelf height and current motor RPM, helping operators plan mission durations.
-- **Geometry Editor:** Draw capture zones and anchor points to define how the robot "sees" the asset.
+<br>
 
-## 4. Docking & Workflow Integration
+---
 
-The system automates complex docking maneuvers through **Action Points**.
+## What this manual does not cover
 
-- **Linking Templates:** When creating a "Shelf" action point, you link it to a template from your library. The UI provides a summary of the dimensions and lift time for verification.
-- **Docking Pre-points:** Configure a "Pre-point" waypoint that the robot must reach before starting a precision scan. This ensures the robot is correctly oriented for a successful dock.
-- **Safety Fallbacks:**
-    - **Nearest-Path Fallback:** If a shelf is missing or cannot be detected, the robot will automatically transition to the nearest safe path to continue its mission instead of stalling.
-    - **Dynamic Safety Gating:** During the final insertion into a shelf, the robot automatically adjusts its safety distances to allow for the close proximity required for successful docking.
+This manual is not meant to explain the internal codebase.
 
-## 5. Settings & System Management
+For ROS 2 packages, node architecture, launch files, backend logic, controller behavior and debugging internals, use the <a href="Developers-Guide"><b>Developers Guide</b></a>.
 
-Access system-level controls via the **Settings** tab:
+<table>
+  <tr>
+    <td><b>User Manual</b></td>
+    <td>Explains how to use the software</td>
+  </tr>
+  <tr>
+    <td><b>Developers Guide</b></td>
+    <td>Explains how the software works internally</td>
+  </tr>
+</table>
 
-- **Hardware Test Mode:** (Admin only) Safely pulse indicators (Blink Green, Solid Red) or nudge motors to verify physical health.
-- **User Management:** Create and delete user accounts and manage access roles (Viewer, Editor, Admin).
-- **Network Config:** Scan for Wi-Fi networks and configure static or DHCP IP addresses directly from the connection manager.
-- **Database Backups:** Download the live robot database (SQLite) for backup or troubleshooting.
+<br>
+
+---
+
+## Entry points
+
+<table>
+  <tr>
+    <td align="center" width="33%">
+      <h3>Interface Overview</h3>
+      <p>Start here to understand the main screens, buttons and software layout.</p>
+      <p><b><a href="Home-Tab">Open Home Tab Guide</a></b></p>
+    </td>
+    <td align="center" width="33%">
+      <h3>Robot Connection</h3>
+      <p>Learn the current desktop manager flow, advanced network setup, and how to reconnect over the robot wireless IP.</p>
+      <p><b><a href="Robot-Connection">Open Robot Connection Guide</a></b></p>
+    </td>
+    <td align="center" width="33%">
+      <h3>Map Usage</h3>
+      <p>Learn how maps, points, zones and paths are used from the operator side.</p>
+      <p><b><a href="User-Manual-Map-Usage">Open Map Usage Guide</a></b></p>
+    </td>
+  </tr>
+  <tr>
+    <td align="center">
+      <h3>Mission Usage</h3>
+      <p>Learn how robot workflows are started, monitored and understood.</p>
+      <p><b><a href="User-Manual-Mission-Usage">Open Mission Usage Guide</a></b></p>
+    </td>
+    <td align="center">
+      <h3>Docking & Recognition</h3>
+      <p>Learn how shelf templates are created and docking actions are executed.</p>
+      <p><b><a href="User-Manual-Docking-Actions">Open Docking Guide</a></b></p>
+    </td>
+    <td align="center">
+      <h3>Settings & System</h3>
+      <p>Learn how robot settings, networks, and hardware tests are managed.</p>
+      <p><b><a href="User-Manual-Settings">Open Settings Guide</a></b></p>
+    </td>
+  </tr>
+</table>
 
 <br>
 
@@ -78,8 +161,8 @@ Access system-level controls via the **Settings** tab:
 
 The platform changed in a few important ways after the previous wiki sync:
 
-- **Lift Modeling:** Added physical height parameters and automatic travel time estimation.
-- **Redesigned Inspector:** Unified the properties view with better icons, tags, and hierarchy.
-- **Theme Support:** Full support for professional Light Mode across all components.
-- **Desktop Connection Manager:** The desktop app now stores multiple robot entries and probes health.
-- **Role-based access:** Editor and Admin features are now protected by secure login.
+- The desktop app is now a real connection manager instead of a thin launcher.
+- Wireless configuration can now be performed from the advanced configuration view.
+- Viewer access is intentionally open on `/user`.
+- Editor and admin workspaces now use login-based access control.
+- Admin users can manage users and download the database from the browser workspace.
