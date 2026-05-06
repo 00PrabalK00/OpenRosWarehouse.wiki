@@ -98,6 +98,17 @@ Warehouse UGV
 
 <br>
 
+<h2>Recent Updates Since The Last Wiki Sync</h2>
+
+<ul>
+  <li><b>Desktop connection manager:</b> the desktop app now stores multiple robot entries, probes robot health and network state, and launches the correct workspace directly.</li>
+  <li><b>Advanced network configuration:</b> robot-side APIs and the desktop app now support wireless scan and connect, interface DHCP or static IPv4 configuration, and wireless enable or disable actions.</li>
+  <li><b>Role-based access flow:</b> <code>/user</code> stays open for viewer operation, while <code>/editor</code>, <code>/device-config</code>, and <code>/dev</code> now follow a database-backed role model.</li>
+  <li><b>Admin operations:</b> admin users can manage users and download the live SQLite database from the main web workspace.</li>
+</ul>
+
+<br>
+
 <h2>About NEXT Robotics Lab</h2>
 
 <p>
@@ -129,6 +140,5 @@ Start with the <b>Developers Guide</b>.
 This section will explain the internal architecture, ROS 2 packages, node responsibilities, launch structure, interfaces, debugging tools and extension points.
 
 </details>
-
 
 

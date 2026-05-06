@@ -125,8 +125,8 @@ For ROS 2 packages, node architecture, launch files, backend logic, controller b
     </td>
     <td align="center" width="33%">
       <h3>Robot Connection</h3>
-      <p>Learn how users connect to the robot system and confirm that the UI is ready.</p>
-      <p><b>Coming soon</b></p>
+      <p>Learn the current desktop manager flow, advanced network setup, and how to reconnect over the robot wireless IP.</p>
+      <p><b><a href="Robot-Connection">Open Robot Connection Guide</a></b></p>
     </td>
     <td align="center" width="33%">
       <h3>Map Usage</h3>
@@ -152,3 +152,17 @@ For ROS 2 packages, node architecture, launch files, backend logic, controller b
     </td>
   </tr>
 </table>
+
+<br>
+
+---
+
+## Current user-facing changes
+
+The platform changed in a few important ways after the previous wiki sync:
+
+- The desktop app is now a real connection manager instead of a thin launcher.
+- Wireless configuration can now be performed from the advanced configuration view.
+- Viewer access is intentionally open on `/user`.
+- Editor and admin workspaces now use login-based access control.
+- Admin users can manage users and download the database from the browser workspace.

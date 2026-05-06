@@ -241,3 +241,26 @@ Current password resolution order in `zone_web_ui.py`:
 4. tracked `operator_access.yaml`
 
 If none of those sources provides a password, the dev-panel gate is effectively disabled.
+
+### 7.7 Current Access Model
+
+The main web entry flow is now role-based instead of relying only on the older password stub:
+
+1. `/user` remains the operator-facing viewer workspace.
+2. `/editor` and `/device-config` require editor-or-higher access.
+3. `/dev` requires admin-or-higher access.
+4. `zone_web_ui.py` stores the active session role in Flask session state and resolves permissions through `next_ops.py`.
+5. User accounts are stored in the SQLite database managed by `next_ros2ws_core.db_manager`.
+
+Important related APIs:
+
+- `/api/next/login`
+- `/api/next/logout`
+- `/api/next/session`
+- `/api/next/users`
+- `/api/next/database/download`
+- `/api/next/network/status`
+- `/api/next/network/wifi/scan`
+- `/api/next/network/wifi/connect`
+- `/api/next/network/interface/configure`
+- `/api/next/network/wifi/enabled`

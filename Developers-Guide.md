@@ -54,3 +54,12 @@ The linked pages document:
 - Build, run, testing, rosbag, and debugging workflows
 - Safe modification guidance
 - Technical debt, risks, and a practical roadmap
+
+## Recent Engineering Updates
+
+The largest changes after the previous wiki sync were:
+
+- The Electron desktop app was upgraded from a simple launcher into a robot connection manager with grouped robot entries, live probing, direct page launch, and advanced network configuration.
+- `zone_web_ui` gained role-aware routing for viewer, editor, and admin workspaces plus JSON APIs for session state, user management, database download, and robot network configuration.
+- `ros_bridge.py` now exposes robot-side helpers for Wi‑Fi scan and connect, network status, DHCP or static IPv4 writes, and wireless enable or disable actions.
+- The `/user` route remains the operator-facing shell, while `/editor`, `/device-config`, and `/dev` now enforce role-based access.

@@ -342,7 +342,10 @@ These are utilities and are not in the main launch path by default.
   - settings
   - robot profiles
   - recognition templates
-  - auth/permissions/test mode
+  - auth, permissions, and session state
+  - user management and database download
+  - robot network status, Wi‑Fi scan/connect, and interface configuration
+  - test mode
 
 ### 8.4 Shelf Nodes
 
@@ -439,4 +442,3 @@ Important assumptions:
 - Some tools and defaults still use `base_link`.
 - `auto_reloc` default config uses `base_link`, but `zone_nav_ui.launch.py` overrides it to `base_footprint`.
 - Safety and shelf components rely on TF availability between sensor frames and the chosen base frame.
-
