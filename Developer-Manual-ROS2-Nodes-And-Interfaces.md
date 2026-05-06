@@ -349,6 +349,10 @@ These are utilities and are not in the main launch path by default.
 
 ### 8.4 Shelf Nodes
 
+#### Recognition Templates & Physical Modeling
+The `next_ros2ws_core` manages a database of Recognition Templates. 
+- **Shelf Height & Lift Modeling:** Templates define physical parameters including `width`, `depth`, and **`height`**. The frontend uses the shelf's physical height to calculate an estimated lift travel time using the formula: $t = 53 \times (D/4.5) \times (300/RPM)$, where $D$ is the distance from the baseline (24.5cm) to the shelf height. This interval is used by the `MissionManager` during the `lift_up` and `lift_down` actions.
+
 #### `shelf_detector`
 
 - Source: `src/next2_shelf_simple/next2_shelf_simple/shelf_detector.py`
