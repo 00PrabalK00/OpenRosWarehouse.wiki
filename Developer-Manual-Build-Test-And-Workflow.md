@@ -254,7 +254,7 @@ flowchart TD
 Per the repository rules: **never edit a function, class, or method without first running impact analysis.**
 
 ```bash
-# In practice, via the GitNexus MCP tools in Claude Code:
+# Via the GitNexus MCP tools:
 gitnexus_impact({target: "zone_manager", direction: "upstream"})
 gitnexus_context({name: "safety_controller"})
 ```
@@ -358,7 +358,7 @@ After any merge to `main`:
 npx gitnexus analyze
 ```
 
-A PostToolUse hook in Claude Code handles this automatically after `git commit` and `git merge`. If running outside Claude Code, run it manually.
+A PostToolUse hook handles this automatically after `git commit` and `git merge`. If not configured, run it manually.
 
 ---
 
