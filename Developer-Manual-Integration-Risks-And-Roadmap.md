@@ -1,259 +1,231 @@
-# Developer Manual: Integration, Risks, Roadmap, And Appendix
+# Developer Manual: Integration Risks And Roadmap
 
 Part of the [Developers Guide](Developers-Guide).
 
-## 19. Integration Points
+---
 
-### 19.1 External Hardware
+## 3. Integration Risks
 
-- wheel control: `/wheel_controller/cmd_vel_unstamped`
-- ros2_control plugin: `next_motor_interface/KincoHardwareInterface`
-- joystick: `joy_node` and `teleop_twist_joy`
-- camera: `v4l2_camera`
-- lift motor: `/lift/cmd_rpm`
+### 3.1 `twist_mux` Hard Dependency
 
-### 19.2 Sensor Ingress
+`zone_nav_ui.launch.py` calls `get_package_share_directory('twist_mux')` at `generate_launch_description()` time. If the package is not installed, the entire launch file fails before any node starts — with an unambiguous error.
 
-- front LiDAR: `/scan`
-- rear LiDAR: `/scan2`
-- localization pose: `/amcl_pose`
-- odometry: `/odometry/filtered`
-- TF: `/tf`, `/tf_static`
+**Action:** Ensure `twist_mux` is installed via apt before launch. This is correct by design as a forcing function.
 
-### 19.3 Motor Command Production
+### 3.2 Multiple Workspace-Root Resolution Implementations
 
-- Nav2 publishes `/cmd_vel`
-- UI/manual paths publish `/cmd_vel_joy`
-- mission helper paths may publish `/cmd_vel_tracker`
-- `twist_mux` resolves to `/cmd_vel_mux_out`
-- `safety_controller` writes final wheel command
+The pattern of resolving the workspace root directory is independently reimplemented in:
 
-### 19.4 Safety Override Points
+- `map_manager.py`
+- `map_editor_manager.py`
+- `nav2_bringup_wrapper.launch.py`
+- `navigation.launch.py`
+- `ros_bridge.py`
 
-- `safety_controller` E-stop and override services
-- UI routes in `zone_web_ui.py`
-- dynamic costmap filters in `keepout_zone_publisher`
+Any change to the workspace layout (e.g., moving the `src/ui_ws/` directory) requires updating all of these independently. A divergence causes silent misconfiguration where one node finds maps/configs while another does not.
 
-### 19.5 Map Integration
+### 3.3 Robot Profile Mirror Drift
 
-- active map load/switch: `map_manager`
-- map raster consumption: `map_server`, `RosBridge`, `map_editor_manager`, `keepout_zone_publisher`, `auto_reloc`
-- live map rendering fallback/static map rendering: `RosBridge`
+Robot profiles have two representations:
+- **Authoritative:** database-backed storage managed by `RosBridge`
+- **Mirror YAML files:** `src/ui_ws/config/robot_profiles/*.yaml`
 
-### 19.6 Settings And Parameter Editing
+The mirror files can drift from the DB if profiles are modified through the web UI but the mirror sync logic is not triggered. This causes confusion when the YAML files are inspected directly and do not match system behavior.
 
-- UI mapping persistence: `settings_manager`
-- runtime Nav2 parameter editing: `RosBridge`
-- profile deployment and rollback: `RosBridge`
+Run `src/ui_ws/scripts/sync_workspace_mirror.py --check` to detect drift.
 
-### 19.7 Logging And Operational Events
+### 3.4 Shelf Safety Profile — Silent Proceed on Missing Profile
 
-- standard ROS logs from each node
-- structured event log from `next_ops.record_event()`
-- stack logs under `log/stack_manager`
-- optional DB viewer on port 8000
+When `lift_up` is executed, the system attempts to disable distance safety gating for shelf insertion. If the load safety profile is absent or fails to apply, the node logs an error but does not abort the operation. The robot may execute shelf insertion with the standard (narrower) safety envelope rather than the load-width-expanded one.
 
-## 20. Technical Debt And Risk Areas
+**Verification:** After any shelf docking attempt, check the log for `Could not disable distance safety for shelf insertion` warnings.
 
-### 20.1 Large Monoliths
+### 3.5 HTTP Polling Latency
 
-- `src/next_ros2ws_web/src/ros_bridge.py` is 13,896 lines.
-- `src/next_ros2ws_core/src/zone_manager.py` is 8,563 lines.
-- `src/next_ros2ws_web/src/zone_web_ui.py` is 2,785 lines.
-- `src/next_ros2ws_core/src/safety_controller.py` is 1,570 lines.
-- `src/next_ros2ws_core/src/mission_manager.py` is 1,538 lines.
+All UI state updates are polled over HTTP. There is no push/WebSocket notification for state changes from the Flask side. Expected latencies:
 
-These files mix policy, I/O, storage, orchestration, and utility logic. They are the main refactor targets.
-
-### 20.2 Outdated Or Suspicious Artifacts
-
-- `src/map_editor/` is `COLCON_IGNORE`d and appears legacy.
-- `src/ui_ws/README.md` describes an older architecture and old package names.
-- `src/ui_ws/launch/waypoints_follow.launch.py` is only a compatibility alias, not a distinct bringup path.
-- `src/ui_ws/worlds/small_warehouse.world` now exists, but it is intentionally minimal and may not match production simulation needs.
-
-### 20.3 Parameter Sprawl
-
-- `robot.yaml` is very large and mixes many unrelated subsystems.
-- `zone_manager` declares a very large number of parameters directly.
-- Some parameters are marked legacy/no-op but still present.
-
-### 20.4 Duplicate Or Overlapping Logic
-
-- two dotted-map implementations exist
-- workspace-root resolution is reimplemented in multiple files
-- legacy YAML fallback logic is repeated across managers
-- both Flask endpoints and websocket ROS are used for UI integration
-
-### 20.5 Security Risks
-
-- deployments can unintentionally run with dev auth disabled if `NEXT_DEV_UI_PASSWORD` or a local override is not set
-- automatic creation of default admin credentials
-- session secret has an unsafe fallback
-
-### 20.6 Test Gaps
-
-- no tests for `zone_manager`
-- no tests for `safety_controller`
-- no tests for `stack_manager`
-- no tests for launch flows
-
-### 20.7 Generated Artifacts In Source
-
-- `src/ui_ws/config/robot_profiles/artifacts/...` contains generated URDF artifacts
-- build/install/log trees exist in repo working tree
-- mirrored robot profile files can drift from DB-backed source
-
-## 21. Developer Roadmap
-
-### 21.1 Immediate Cleanup
-
-- split `RosBridge` into profile, map, path, safety, and diagnostics services
-- split `zone_manager` into CRUD, path execution, shelf docking, and visualization modules
-- remove or quarantine unused/legacy launch files and the ignored standalone map editor
-- replace plaintext dev password handling
-
-### 21.2 Short-Term Improvements
-
-- add integration tests for `zone_manager` path execution
-- add behavioral tests for `safety_controller`
-- add replay-based tests for `scan_merger` and `auto_reloc`
-- centralize workspace-root and canonical-path resolution
-
-### 21.3 Medium-Term Improvements
-
-- formalize a smaller public API between Flask routes and ROS/domain services
-- move robot-profile deployment logic out of `RosBridge`
-- isolate mission and docking state machines into dedicated modules
-- generate developer API docs from interface definitions and route catalogs
-
-### 21.4 Long-Term Architecture Improvements
-
-- replace the giant in-process `RosBridge` object with smaller service adapters
-- move toward a typed backend API layer separate from Flask
-- reduce dependence on legacy YAML fallback files
-- create a proper simulation test asset pack tracked in-repo
-
-### 21.5 Recommended Next Developer Actions
-
-1. Add end-to-end tests for `zone_manager` and `safety_controller`.
-2. Decide whether `map_editor/` should be deleted, revived, or documented as unsupported.
-3. Add deployment documentation for `NEXT_DEV_UI_PASSWORD` and `NEXT_OPERATOR_ACCESS_FILE`.
-4. Expand `small_warehouse.world` into a realistic tracked simulation asset if simulation matters.
-5. Refactor `RosBridge` and `zone_manager` before adding large new features.
-
-## 22. Glossary
-
-| Term | Meaning |
+| Event | Typical Latency |
 |---|---|
-| AMCL | Adaptive Monte Carlo Localization |
-| BT | Behavior Tree |
-| Dotted truth map | UI-friendly dotted-wall map derived from occupancy map metadata |
-| Handoff | Transition from Nav2 path control to local shelf insertion control |
-| Keepout filter | Nav2 costmap filter that marks forbidden occupancy |
-| Path mode | UI path graph mode that uses stored path metadata and POIs |
-| RPP | Regulated Pure Pursuit |
-| Shelf candidate | Live detector/refiner shelf pose before commit |
-| Stack mode | Whether the managed stack is in `nav`, `slam`, or `stop` mode |
-| Twist mux | Priority multiplexer for velocity commands |
+| Zone navigation status update | 100–500 ms |
+| Mission state change | 100–500 ms |
+| Safety state change | 100–500 ms |
 
-## 23. Appendix
+For time-critical feedback (e.g., E-stop confirmation), rely on the `rosbridge_websocket` topic subscription in the browser rather than polling.
 
-### 23.1 Important File Index
+### 3.6 ROS Service Default Timeout
 
-#### Bringup And Config
+`RosBridge._call_service()` defaults to `wait_timeout=1.0s` and `response_timeout=4.0s`. If a node is slow to start (common immediately after launch), service calls from the web UI will fail with "timeout" errors. The web UI retries on user action, not automatically.
 
-| Path | Purpose | Notes |
+Allow ~10 seconds after launch before exercising the full API, particularly nav and stack endpoints.
+
+### 3.7 Large Monolithic Files
+
+Three files dominate maintenance risk:
+
+| File | Lines | Risk |
 |---|---|---|
-| `src/ui_ws/launch/zone_nav_ui.launch.py` | Main runtime bringup | Primary operational launch |
-| `src/ui_ws/launch/navigation.launch.py` | Direct Nav2 bringup | Useful for isolating navigation |
-| `src/ui_ws/launch/nav2_bringup_wrapper.launch.py` | Wrapper around nav2_bringup | Reads active map config |
-| `src/ui_ws/launch/localization_launch.py` | AMCL localization launch | Standard Nav2-style |
-| `src/ui_ws/launch/slam.launch.py` | SLAM launch | Minimal path |
-| `src/ui_ws/launch/launch_sim.launch.py` | Simulation bringup | Missing world asset risk |
-| `src/ui_ws/config/robot.yaml` | Main custom-node config | High-risk tuning file |
-| `src/ui_ws/config/nav2_params.yaml` | Nav2 config | High-risk tuning file |
-| `src/ui_ws/config/mapper_params_online_async.yaml` | SLAM config | Used by slam launches |
-| `src/ui_ws/config/twist_mux.yaml` | Velocity arbitration | Lock priority sensitive |
-| `src/ui_ws/config/path_metadata.yaml` | Path-mode metadata | UI-owned |
-| `src/ui_ws/config/robot_profiles/robot1.yaml` | Default profile mirror | Mixed runtime/source concerns |
-| `src/ui_ws/urdf/robot.urdf.xacro` | Entry URDF | Switches sim vs hardware |
-| `src/ui_ws/urdf/robot_core.xacro` | Core body geometry | Canonical chassis dimensions |
-| `src/ui_ws/urdf/lidar.xacro` | Dual-LiDAR frames and Gazebo sensors | Critical frame definitions |
-| `src/ui_ws/scripts/verify_my_bot_source.py` | install/source drift checker | Keep using it |
-| `src/ui_ws/scripts/sync_workspace_mirror.py` | nested mirror sync | Important for workspace hygiene |
+| `src/next_ros2ws_web/src/ros_bridge.py` | 15,134 | Application service layer: mixing profile management, map serving, path execution, Nav2 bridging, and robot diagnostics in one class |
+| `src/next_ros2ws_core/src/zone_manager.py` | 8,883 | Navigation semantics, shelf docking, path execution, and CRUD in one node |
+| `src/next_ros2ws_web/src/zone_web_ui.py` | 3,272 | Flask routes, session logic, camera serving, and scan rendering in one file |
 
-#### Core Package
+Any feature addition to these files has a proportionally high probability of introducing regressions. Always run the test suite and perform manual smoke testing after any change to these files.
 
-| Path | Purpose | Modification Guidance |
+### 3.8 DB Thread Safety
+
+`DatabaseManager` uses short-lived connections via the `_get_connection()` context manager. Each call opens, uses, and closes a SQLite connection. This is correct for multi-threaded Flask but has two implications:
+
+1. **No persistent connection to close:** The `close()` method at line 1232 checks `hasattr(self._local, 'connection')`. Since the architecture does not maintain a persistent per-thread connection, this method is effectively a no-op in normal operation. It is safe to call.
+2. **Write serialization:** Multiple concurrent write operations (e.g., zone save + mission update) are serialized by SQLite's write lock, not by any application-level lock. This is fine for the current single-robot use case but becomes a bottleneck if write frequency increases.
+
+---
+
+## 4. Deployment Checklist
+
+Complete all items before exposing the system to any non-development network:
+
+- [ ] Change admin password from default `admin` via `/api/next/users` or direct DB write
+- [ ] Set `NEXT_WEB_UI_SESSION_SECRET` to a cryptographically random 32-byte hex value
+- [ ] Set `NEXT_DEV_UI_PASSWORD` or create `operator_access.local.yaml` with `dev_ui.password`
+- [ ] Set `stack_startup_mode:=nav` (or `slam` for mapping deployments)
+- [ ] Verify LiDAR topics match hardware: `/scan` (front), `/scan2` (rear)
+- [ ] Confirm `db_path` directory exists and is writable by the ROS user
+- [ ] Verify `src/ui_ws/config/robot.yaml` safety thresholds match the physical robot geometry
+- [ ] Run `src/ui_ws/scripts/verify_my_bot_source.py` to confirm install/source sync
+- [ ] Confirm `twist_mux` is installed: `ros2 pkg prefix twist_mux`
+- [ ] If deploying with a reverse proxy, update CORS origins in `zone_web_ui.py` or configure the proxy to strip the `Origin` header
+
+---
+
+## 5. Performance Notes
+
+### 5.1 HTTP Polling
+
+The web UI polls REST endpoints for state updates. There are no server-sent events or WebSocket notifications from the Flask layer. Increase poll frequency in the frontend JavaScript only if the robot is physically responsive at that frequency; excessive polling adds CPU load to the Flask node.
+
+### 5.2 Service Response Timeout
+
+`_call_service()` default: `wait_timeout=1.0s`, `response_timeout=4.0s`. Total worst-case blocking per call: ~5.25 seconds (includes join timeout overhead). Endpoints that chain multiple service calls can take correspondingly longer.
+
+### 5.3 Dotted Map Rendering
+
+The `generate_dotted_map()` function in `dotted_map.py` is computationally expensive (Hough transform + segment clustering). It is cached with up to 12 entries (`_DOTTED_CACHE_MAX_ENTRIES`). Requesting the dotted overlay with a cache miss on a large map (>1000x1000 px) can block the Flask thread for several seconds. Use the `?dotted=true` flag on `/api/map` sparingly in high-frequency UI polling loops.
+
+### 5.4 Scan Overlay Processing
+
+`enable_ui_scan_overlay_processing:=true` (the default) enables scan-to-image rendering inside `zone_web_ui`. On resource-constrained hardware this adds ~10–30% CPU load to the web UI process. Disable it with `enable_ui_scan_overlay_processing:=false` if the live scan overlay is not needed.
+
+### 5.5 Event Log Growth
+
+The structured event log at `~/.next_ros2ws/next/events.jsonl` is append-only. On an active robot processing dozens of events per minute, this file can reach hundreds of megabytes over weeks. Add a logrotate rule or a cron job to archive and truncate it periodically.
+
+---
+
+## 6. Integration Points Reference
+
+### 6.1 External Hardware Topics
+
+| Topic | Type | Source |
 |---|---|---|
-| `src/next_ros2ws_core/src/db_manager.py` | SQLite schema and CRUD | Safe if you preserve schema compatibility |
-| `src/next_ros2ws_core/src/control_mode_manager.py` | Canonical mode topic | Low-risk |
-| `src/next_ros2ws_core/src/mode_switcher.py` | `twist_mux` lock policy | Small file, high behavioral impact |
-| `src/next_ros2ws_core/src/navigation_arbitrator.py` | Public nav serialization | Medium size, high coordination impact |
-| `src/next_ros2ws_core/src/mission_manager.py` | Sequence execution | High-risk orchestration |
-| `src/next_ros2ws_core/src/safety_controller.py` | Final motion safety gate | Safety-critical |
-| `src/next_ros2ws_core/src/zone_manager.py` | Navigation semantics and docking | Highest-risk file in repo |
-| `src/next_ros2ws_core/src/map_manager.py` | Active map manager | Safe if path resolution preserved |
-| `src/next_ros2ws_core/src/map_layer_manager.py` | Filter object store | Moderate |
-| `src/next_ros2ws_core/src/map_editor_manager.py` | Integrated editor staging | Moderate |
-| `src/next_ros2ws_core/src/settings_manager.py` | UI mapping persistence | Low to moderate |
-| `src/next_ros2ws_core/src/stack_manager.py` | Nav/SLAM subprocess owner | High startup/debug impact |
-| `src/next_ros2ws_core/src/keepout_zone_publisher.py` | Costmap filter masks | High navigation impact |
-| `src/next_ros2ws_core/src/topic_catalog.py` | Endpoint defaults | Update here before hardcoding new topics |
-| `src/next_ros2ws_core/src/action_registry.py` | Action-node defaults | Used by UI and mission actions |
-| `src/next_ros2ws_core/src/docking_*.py` | Docking helper logic | Prefer isolated tests before editing |
+| `/scan` | `sensor_msgs/LaserScan` | Front LiDAR |
+| `/scan2` | `sensor_msgs/LaserScan` | Rear LiDAR |
+| `/amcl_pose` | `geometry_msgs/PoseWithCovarianceStamped` | AMCL localization |
+| `/odometry/filtered` | `nav_msgs/Odometry` | EKF fused odometry |
+| `/tf`, `/tf_static` | `tf2_msgs/TFMessage` | Transform tree |
+| `/wheel_controller/cmd_vel_unstamped` | `geometry_msgs/Twist` | Final wheel command |
+| `/lift/cmd_rpm` | custom | Lift motor command |
 
-#### Web Package
+### 6.2 Velocity Command Pipeline
 
-| Path | Purpose | Modification Guidance |
+```
+Nav2 → /cmd_vel
+Manual UI → /cmd_vel_joy
+Mission path tracker → /cmd_vel_tracker
+            ↓
+        twist_mux
+            ↓
+    /cmd_vel_mux_out
+            ↓
+    safety_controller
+            ↓
+  /wheel_controller/cmd_vel_unstamped
+```
+
+`safety_controller` is the last gate. It can zero all motion regardless of `twist_mux` output.
+
+---
+
+## 7. Technical Debt Summary
+
+### 7.1 Large Monoliths (Refactor Targets)
+
+- `ros_bridge.py` (15,134 lines): mixes profile management, map serving, path execution, Nav2 bridging, diagnostics, and camera handling
+- `zone_manager.py` (8,883 lines): mixes zone CRUD, path execution, shelf docking, and visualization
+- `zone_web_ui.py` (3,272 lines): mixes route handling, session management, camera streaming, and scan rendering
+
+### 7.2 Duplicate Logic
+
+- Workspace-root resolution: reimplemented in 5+ files
+- Dotted-map rendering: two implementations exist (the active `dotted_map.py` and a legacy path)
+- Legacy YAML fallback logic: repeated across multiple manager nodes
+
+### 7.3 Missing Test Coverage
+
+- No tests for `zone_manager` (the largest, highest-risk file)
+- No tests for `safety_controller`
+- No tests for `stack_manager`
+- No end-to-end launch or Nav2 integration tests
+- No simulation smoke tests in CI
+
+### 7.4 Generated Artifacts in Source
+
+- `src/ui_ws/config/robot_profiles/artifacts/` contains generated URDF artifacts committed to the repository
+- Robot profile mirror YAMLs can diverge from the DB-backed source of truth
+
+---
+
+## 8. Roadmap Opportunities
+
+### 8.1 Immediate (Security / Correctness)
+
+| Item | Benefit | Effort |
 |---|---|---|
-| `src/next_ros2ws_web/src/zone_web_ui.py` | Flask app and route catalog | Keep routes thin |
-| `src/next_ros2ws_web/src/ros_bridge.py` | Application service layer | Refactor before large feature additions |
-| `src/next_ros2ws_web/src/next_ops.py` | permissions, events, model validation, bundle generation | Good home for non-ROS helper logic |
-| `src/next_ros2ws_web/src/dotted_map.py` | advanced dotted rendering | Algorithmic, UI-only |
-| `src/next_ros2ws_web/web/templates/*.html` | UI pages | Existing UI is server-rendered HTML |
-| `src/next_ros2ws_web/web/static/resources/operator_access.yaml` | tracked auth stub | Keep secret-free; use env/local override |
+| Replace SHA-256 with bcrypt / argon2 for password storage | Eliminates rainbow table risk | Low: only `next_ops.py` changes |
+| Enforce password change on first login | Closes default-credential exposure | Low: add a flag to the user record |
+| Warn at launch if `NEXT_WEB_UI_SESSION_SECRET` is the default value | Makes misconfiguration visible | Trivial |
+| Atomic mission token check + execution | Eliminates the race between `clear()` and in-flight goal | Medium: requires a lock around the dispatch+execute pair |
 
-#### Tools Package
+### 8.2 Short-Term (Test Coverage)
 
-| Path | Purpose | Notes |
-|---|---|---|
-| `src/next_ros2ws_tools/src/scan_merger.py` | dual-LiDAR union scan/cloud | Runtime-critical for safety/UI |
-| `src/next_ros2ws_tools/src/auto_reloc.py` | relocalization algorithm | Large tuning surface |
-| `src/next_ros2ws_tools/src/scan_deskewer.py` | deskew LaserScan | Not in default launch |
-| `src/next_ros2ws_tools/src/slam_scan_gate.py` | keyframe-like SLAM scan gating | Optional tooling |
-| `src/next_ros2ws_tools/src/odom_tf_bridge.py` | Odometry to TF bridge | Helper only |
-| `src/next_ros2ws_tools/src/tf_topic_relay.py` | TF topic relay/filter | Helper only |
-| `src/next_ros2ws_tools/src/db_viewer.py` | simple DB HTTP viewer | Operational tool |
-
-#### Shelf Package
-
-| Path | Purpose | Notes |
-|---|---|---|
-| `src/next2_shelf_simple/next2_shelf_simple/shelf_detector.py` | raw shelf detector | Main detector |
-| `src/next2_shelf_simple/next2_shelf_simple/shelf_geometric_refiner.py` | refined detector | Main refined output |
-| `src/next2_shelf_simple/next2_shelf_simple/shelf_docking.py` | geometry/planning helpers | Pure logic, good test target |
-| `src/next2_shelf_simple/next2_shelf_simple/shelf_inserter.py` | deprecated inserter | Avoid extending |
-
-#### Legacy Or Low-Signal Files
-
-| Path | Status | Note |
-|---|---|---|
-| `src/ui_ws/launch/waypoints_follow.launch.py` | compatibility alias | keep only if legacy callers still exist |
-| `src/map_editor/COLCON_IGNORE` | ignored | package not built in normal workspace |
-| `src/map_editor/src/map_editor_server.py` | legacy/standalone | now resolves map path dynamically |
-| `src/next_ros2ws_core/scripts/verify_db.py` | ad hoc debug script | verify before relying on it |
-| `src/next_ros2ws_tools/setup.py` | package metadata | license now matches `package.xml` |
-
-### 23.2 Tests Index
-
-| Path | Scope |
+| Item | Benefit |
 |---|---|
-| `src/next_ros2ws_core/test/test_docking_gate.py` | docking pre-entry qualification |
-| `src/next_ros2ws_core/test/test_docking_insertion_controller.py` | insertion controller behavior |
-| `src/next_ros2ws_core/test/test_docking_motion_gate.py` | lease/epoch motion gating |
-| `src/next_ros2ws_core/test/test_docking_supervisor.py` | docking supervisor state |
-| `src/next_ros2ws_web/test/test_next_ops.py` | robot-model and bundle generation helpers |
-| `src/next_ros2ws_web/test/test_next_routes.py` | selected route behavior |
-| `src/next_ros2ws_web/test/test_profile_storage.py` | profile storage migration/mirroring |
+| Behavioral tests for `zone_manager` path execution | Prevent regressions in the highest-risk code path |
+| Behavioral tests for `safety_controller` stop/resume logic | Verify safety logic without hardware |
+| Replay-based tests for `scan_merger` and `auto_reloc` | Enable algorithm regression testing from bags |
+| Launch smoke test (node list check) | Catch launch file regressions in CI |
+
+### 8.3 Medium-Term (Architecture)
+
+| Item | Benefit |
+|---|---|
+| Centralize workspace-root resolution into a single utility function | Eliminate the 5-way duplication |
+| Differentiate dotted-map presets with real algorithm parameters | Make preset selection meaningful |
+| Replace HTTP polling with server-sent events for state changes | Reduce UI latency from 100–500ms to <50ms |
+| Move robot-profile deployment logic out of `RosBridge` | Reduce `RosBridge` size and responsibility scope |
+
+### 8.4 Long-Term (Major Refactors)
+
+| Item | Benefit |
+|---|---|
+| Split `RosBridge` into profile, map, path, safety, and diagnostics service adapters | Each adapter is independently testable and maintainable |
+| Split `zone_manager` into CRUD, path execution, shelf docking, and visualization modules | Reduce the risk surface of any single change |
+| Typed backend API layer separate from Flask route handlers | Enable unit-testing routes without Flask test client overhead |
+| Realistic simulation world tracked in-repo with test fixtures | Enable automated navigation regression tests |
+| Implement `schema:migrate` service capability end-to-end | Safe DB schema evolution without manual intervention |
+
+### 8.5 Recommended Immediate Developer Actions
+
+1. **Before any production deployment:** Complete all items in the deployment checklist in Section 4.
+2. **Before adding large features to `ros_bridge.py` or `zone_manager.py`:** Refactor the target area into a smaller, testable module first.
+3. **After any change to `safety_controller.py`:** Run the docking test suite and perform a manual E-stop test on hardware or in simulation.
+4. **After any change to `next_ops.py`:** Run `colcon test --packages-select next_ros2ws_web` — `test_next_ops.py` and `test_next_routes.py` cover this file.
+5. **When adding a new node that writes to the database:** Use the `_get_connection()` context manager pattern from `db_manager.py`, not a persistent connection.

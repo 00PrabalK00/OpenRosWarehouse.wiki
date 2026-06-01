@@ -19,8 +19,12 @@ The system operates using several visual map layers:
 - **Dotted Map:** A simplified, grid-based representation of the map (often used for alignment).
 - **Object Layer:** Overlays containing your saved Zones, Paths, and Filter Rules.
 
-### Switching Views
-You can toggle these views using the controls located on the **Home** tab or the **Map Editor** sidebar. The UI allows you to selectively disable layers (like the laser scan or the dotted grid) to reduce visual clutter when editing.
+### Switching Views and UI Controls
+You can toggle these views using the controls located on the **Home** tab or the **Map Editor** sidebar.
+- **Enable Editing:** A global toggle that must be checked before making changes to map objects.
+- **Dotted Map Presets:** When using the dotted view, you can now select presets (Balanced, Balanced+, Quality, Speed) rather than manually tuning dot spacing.
+- **Zoom Controls:** Dedicated zoom buttons (+ / - / Reset) and a zoom level indicator are provided for precise adjustments.
+- **Layer Toggles:** The UI allows you to selectively disable layers (like the laser scan or the dotted grid) to reduce visual clutter when editing.
 <br>
 <img src="images/home-tab/other-images/Overview of map modes, dotted maps.png" alt="Map Modes and Dotted Maps" style="max-width: 500px; width: 100%; border: 1px solid #333; border-radius: 4px;">
 <br>
@@ -128,3 +132,16 @@ Filter Rules are geometric shapes you draw on the map to restrict the robot's au
 - **Save Layout:** Preserves your current workspace. Useful if your warehouse floor changes significantly between day and night shifts.
 - **Load Layout:** Instantly wipes the current workspace and loads the saved configuration.
 - **Clear Layout:** Wipes all drawn objects from the active map (does not delete saved layouts from the database).
+
+## 6. Map Stitching and Alignment
+
+The **Map Stitching** feature allows you to merge a secondary map into the current base map. This is useful when expanding the operating area or combining multiple scans.
+
+### How to Stitch Maps
+1. Open the **Map Editor** and ensure **Enable Editing** is toggled on.
+2. Select **Stitch Map** and provide the path to the secondary map YAML file.
+3. Use the **Move Overlay** tool to drag the secondary map into approximate alignment. You can also use the **Rotate** buttons (-2°, +2°) for fine rotational adjustments.
+4. For precise alignment, choose one of the matching modes:
+   - **Region Matching:** Automatically calculates the best fit based on local features.
+   - **Reference Points:** Allows you to select matching point pairs on both maps. Choose a point on the stitched map, then its corresponding point on the base map. Once you have enough pairs, click **Apply Reference Match**.
+5. Click **Confirm Placement** to finalize the stitch, or **Cancel Stitch** to abort.

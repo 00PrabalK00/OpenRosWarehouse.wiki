@@ -23,122 +23,143 @@
 
 <br>
 
-<h2 align="center">Welcome to OpenRosWarehouse</h2>
+## System Description
 
-<p align="center">
-  OpenRosWarehouse is the documentation hub for a warehouse robot software platform built around ROS 2, autonomous mobile robot workflows and real robot operation.
-</p>
+OpenRosWarehouse is a ROS 2-based autonomous mobile robot platform for warehouse environments. It combines 12 custom ROS 2 nodes managing zones, navigation, safety, maps, missions, and shelf docking, with a Flask web server (port 5000) and a rosbridge WebSocket bridge (port 9090) that expose the full robot state and control surface to a browser-based operator UI. The stack is launched from a single entry point (`zone_nav_ui.launch.py`) which brings up the management plane first, then lets `stack_manager` spawn Nav2 or SLAM as isolated subprocesses so crashes in Nav2 do not kill the core nodes. All structured state — zones, paths, layouts, missions, robot profiles, users — is persisted in a SQLite database at `~/DB/robot_data.db`.
 
-<p align="center">
-  The platform connects the operator interface, warehouse map data, robot missions, navigation logic, shelf workflows, safety behavior and developer tools into one software system.
-</p>
+---
 
-<h2>System Flow</h2>
+## System Architecture
 
-```text
-Operator or Developer
-        ↓
-Web UI or Desktop App
-        ↓
-Core ROS 2 System
-        ↓
-Maps, Missions, Zones, Navigation and Safety
-        ↓
-Shelf Logic, Tools and Robot Workflows
-        ↓
-Warehouse UGV
+```mermaid
+graph TD
+    subgraph Browser["Browser / Electron App"]
+        UI[Operator UI - HTTP polling]
+        ROSLIB[ROSLIB WebSocket client]
+    end
+
+    subgraph WebLayer["next_ros2ws_web - Flask + RosBridge"]
+        Flask[zone_web_ui.py - Flask - port 5000]
+        RB[RosBridge node - in-process ROS2 node]
+    end
+
+    subgraph Rosbridge["rosbridge_server - port 9090"]
+        RBW[rosbridge_websocket]
+    end
+
+    subgraph CoreNodes["next_ros2ws_core - Core ROS2 Nodes"]
+        ZM[zone_manager]
+        NA[navigation_arbitrator]
+        CM[control_mode_manager]
+        MM[mission_manager]
+        SC[safety_controller]
+        MapM[map_manager]
+        MLL[map_layer_manager]
+        MEM[map_editor_manager]
+        SM[settings_manager]
+        KZP[keepout_zone_publisher]
+        STK[stack_manager]
+        MS[mode_switcher]
+    end
+
+    subgraph Tools["next_ros2ws_tools"]
+        ScanM[scan_merger]
+        AR[auto_reloc]
+        DBV[db_viewer optional]
+    end
+
+    subgraph Shelf["next2_shelf_simple"]
+        SD[shelf_detector]
+        SGR[shelf_geometric_refiner]
+    end
+
+    subgraph Nav2Layer["Nav2 + SLAM subprocesses managed by stack_manager"]
+        Nav2[Nav2 AMCL planner controller]
+        SLAM[slam_toolbox]
+    end
+
+    subgraph NavCtrl["next_nav2_controller"]
+        CTRL[Custom Nav2 controller plugin]
+    end
+
+    subgraph Interfaces["next_ros2ws_interfaces"]
+        MSG[custom msg srv action]
+    end
+
+    subgraph Persistence["Persistence"]
+        DB[(SQLite robot_data.db)]
+        YAML[YAML config files]
+    end
+
+    subgraph HW["Hardware"]
+        MUX[twist_mux]
+        WHEEL[Wheel driver]
+        LIDAR[scan + scan2]
+    end
+
+    UI -->|HTTP| Flask
+    ROSLIB -->|WebSocket| RBW
+    Flask --> RB
+    RB <-->|ROS2 topics/services| CoreNodes
+    RBW <-->|ROS2 topics| CoreNodes
+    CoreNodes <--> DB
+    RB <--> DB
+    STK -->|subprocess spawn| Nav2Layer
+    Nav2Layer -->|cmd_vel| MUX
+    ScanM --> SC
+    LIDAR --> ScanM
+    LIDAR --> SC
+    SD --> SGR
+    SGR -->|shelf/refined_status_json| ZM
+    ZM -->|set_motion_intent service| CTRL
+    MUX --> SC
+    SC --> WHEEL
+    KZP -->|costmap filter masks| Nav2
+    MS -->|twist_mux locks| MUX
+    CoreNodes -.-> YAML
+    CoreNodes -.-> Interfaces
 ```
-<br>
-<h2>Platform Areas</h2>
 
-<table>
-  <tr>
-    <td align="center" width="33%">
-      <h3>Maps</h3>
-      <p>Warehouse maps, layers, editing tools and navigation references.</p>
-    </td>
-    <td align="center" width="33%">
-      <h3>Zones and Paths</h3>
-      <p>Warehouse movement logic, path behavior, action points and navigation structure.</p>
-    </td>
-    <td align="center" width="33%">
-      <h3>Missions</h3>
-      <p>Repeatable robot workflows built from navigation and action logic.</p>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <h3>Navigation</h3>
-      <p>Navigation request handling, arbitration and robot motion flow.</p>
-    </td>
-    <td align="center">
-      <h3>Shelf System</h3>
-      <p>Shelf detection, pose refinement, alignment and insertion workflows.</p>
-    </td>
-    <td align="center">
-      <h3>Safety</h3>
-      <p>Motion restrictions, safety state handling and command control logic.</p>
-    </td>
-  </tr>
-  <tr>
-    <td align="center">
-      <h3>Web UI</h3>
-      <p>Browser based interface for controlling and configuring the robot.</p>
-    </td>
-    <td align="center">
-      <h3>Desktop App</h3>
-      <p>Desktop shell for launching and connecting to the robot UI.</p>
-    </td>
-    <td align="center">
-      <h3>Tools</h3>
-      <p>Utilities for scans, transforms, relocalization, testing and debugging.</p>
-    </td>
-  </tr>
-</table>
+---
 
-<br>
+## Quick Links
 
-<h2>Recent Updates Since The Last Wiki Sync</h2>
+### Developer Manual
 
-<ul>
-  <li><b>Desktop connection manager:</b> the desktop app now stores multiple robot entries, probes robot health and network state, and launches the correct workspace directly.</li>
-  <li><b>Advanced network configuration:</b> robot-side APIs and the desktop app now support wireless scan and connect, interface DHCP or static IPv4 configuration, and wireless enable or disable actions.</li>
-  <li><b>Role-based access flow:</b> <code>/user</code> stays open for viewer operation, while <code>/editor</code>, <code>/device-config</code>, and <code>/dev</code> now follow a database-backed role model.</li>
-  <li><b>Admin operations:</b> admin users can manage users and download the live SQLite database from the main web workspace.</li>
-</ul>
+| Section | Description |
+|---|---|
+| [Developers Guide](Developers-Guide) | Entry point, reading map, suggested paths |
+| [Repository Overview](Developer-Manual-Repository-Overview) | Full source tree, packages, architecture, DB schema |
+| [Runtime And Launch](Developer-Manual-Runtime-And-Launch) | Node startup order, launch args, communication diagram |
+| [ROS2 Nodes And Interfaces](Developer-Manual-ROS2-Nodes-And-Interfaces) | Topics, services, actions for each node |
+| [Subsystems And Algorithms](Developer-Manual-Subsystems-And-Algorithms) | Zone arrival, shelf docking, safety, path following |
+| [Build, Test, And Workflow](Developer-Manual-Build-Test-And-Workflow) | colcon build, launch commands, development workflow |
+| [Debugging And Safe Modification](Developer-Manual-Debugging-And-Safe-Modification) | Safe change guide, risk levels, debug patterns |
+| [Integration, Risks, And Roadmap](Developer-Manual-Integration-Risks-And-Roadmap) | Technical debt, known risks, roadmap |
 
-<br>
+### User Manual
 
-<h2>About NEXT Robotics Lab</h2>
+| Section | Description |
+|---|---|
+| [User Manual](User-Manual) | Overview of all operator features |
+| [Home Tab](Home-Tab) | Robot status, connection, quick actions |
+| [Robot Connection](Robot-Connection) | Connecting to robot from desktop app |
+| [Map Usage](User-Manual-Map-Usage) | Maps, layers, editor |
+| [Mission Usage](User-Manual-Mission-Usage) | Zones, paths, sequences |
+| [Docking Actions](User-Manual-Docking-Actions) | Shelf detection and docking workflows |
+| [Settings](User-Manual-Settings) | Robot profiles, network, user management |
 
-<p>
-  OpenRosWarehouse was developed at <b>NEXT Robotics Lab Co., Ltd.</b>, a robotics company in Thailand working with autonomous mobile robot systems and automation solutions for industrial environments.
-</p>
+---
 
-<p>
-  The software was created around practical warehouse robot needs, including robot operation, map based workflows, mission execution, navigation behavior, shelf interaction and developer level debugging.
-</p>
+## Package Overview
 
-<br>
-
-<h2>How to Use This Wiki</h2>
-
-<details>
-<summary><b>For users and operators</b></summary>
-
-Start with the <b>User Manual</b>.
-
-This section will explain the software from the user side. It will cover the interface, robot connection flow, map usage, mission usage, shelf execution and normal troubleshooting.
-
-</details>
-
-<details>
-<summary><b>For developers</b></summary>
-
-Start with the <b>Developers Guide</b>.
-
-This section will explain the internal architecture, ROS 2 packages, node responsibilities, launch structure, interfaces, debugging tools and extension points.
-
-</details>
-
-
+| Package | Description | Key Files |
+|---|---|---|
+| `ugv_bringup` (`src/ui_ws`) | Launch files, URDF/Xacro, maps, robot config, operational scripts | `launch/zone_nav_ui.launch.py`, `config/robot.yaml`, `config/twist_mux.yaml`, `config/active_map_config.yaml` |
+| `next_ros2ws_core` | Safety, zones, missions, maps, stack control, DB-backed state managers | `zone_manager.py`, `safety_controller.py`, `mission_manager.py`, `stack_manager.py`, `db_manager.py` |
+| `next_ros2ws_web` | Flask UI, ROS bridge, robot profile tooling, settings and deployment workflows | `zone_web_ui.py`, `ros_bridge.py`, `next_ops.py`, `web/templates/`, `web/static/` |
+| `next_ros2ws_tools` | Relocalization, scan processing, TF helpers, DB viewer | `scan_merger.py`, `auto_reloc.py`, `db_viewer.py`, `odom_tf_bridge.py` |
+| `next_ros2ws_interfaces` | Custom ROS2 message, service, and action definitions | `msg/Zone.msg`, `srv/SaveZone.srv`, `action/GoToZone.action` |
+| `next_nav2_controller` | Custom Nav2 controller plugin with `SetMotionIntent` service | `src/`, `plugin_description.xml` |
+| `next2_shelf_simple` | Shelf detector, geometric refiner, docking geometry | `shelf_detector.py`, `shelf_geometric_refiner.py`, `shelf_docking.py` |
+| `map_editor` | Standalone legacy map editor (currently `COLCON_IGNORE`d) | `src/map_editor_server.py` |

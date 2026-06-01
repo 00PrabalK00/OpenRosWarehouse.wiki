@@ -4,7 +4,28 @@ Part of the [Developers Guide](Developers-Guide).
 
 ## 17. Debugging Manual
 
-### 17.1 Common Build Errors
+### 17.1 How To Debug Safely — Impact Analysis First
+
+Before modifying any function, class, or method in this codebase:
+
+1. Run `gitnexus_impact({target: "FunctionName", direction: "upstream"})` and review the blast radius (direct callers `d=1`, indirect dependents `d=2`, transitive `d=3`).
+2. If the result is `HIGH` or `CRITICAL` risk — **stop and warn the user before proceeding**.
+3. For unfamiliar code paths, use `gitnexus_query({query: "concept"})` to find execution flows rather than grepping.
+4. For 360-degree view of one symbol (callers, callees, process participation), use `gitnexus_context({name: "symbolName"})`.
+
+Impact depth meaning:
+
+| Depth | Meaning | Required action |
+|-------|---------|----------------|
+| d=1 | WILL BREAK — direct callers/importers | Must update these |
+| d=2 | LIKELY AFFECTED — indirect deps | Should test |
+| d=3 | MAY NEED TESTING — transitive | Test if critical path |
+
+Before committing, run `gitnexus_detect_changes()` to verify your changes only affect expected symbols and execution flows.
+
+---
+
+### 17.4 Common Build Errors
 
 Symptom: `next_motor_interface/KincoHardwareInterface` plugin missing.
 
@@ -23,7 +44,9 @@ Symptom: duplicate package discovery or odd colcon behavior.
 python3 src/ui_ws/scripts/sync_workspace_mirror.py --sync --check --colcon-ignore-mode top-level
 ```
 
-### 17.2 Common Launch Errors
+---
+
+### 17.5 Common Launch Errors
 
 Symptom: `twist_mux` launch fails immediately.
 
@@ -40,13 +63,15 @@ Symptom: simulation launch cannot find world file.
 - Files: `src/ui_ws/launch/launch_sim.launch.py`
 - Fix strategy: verify the launch argument, or fall back to `src/ui_ws/worlds/small_warehouse.world`.
 
-### 17.3 Common Runtime Errors
+---
+
+### 17.6 Common Runtime Errors
 
 Symptom: robot never moves in autonomous mode.
 
 - Likely causes:
   - `twist_mux` lock policy wrong
-  - `safety_controller` blocking
+  - `safety_controller` blocking (E-STOP or localization confidence)
   - Nav2 not actually active
 - Files:
   - `src/ui_ws/config/twist_mux.yaml`
@@ -61,7 +86,7 @@ ros2 topic echo /safety/obstacle_stop_active
 ros2 service call /stack/status std_srvs/srv/Trigger "{}"
 ```
 
-Symptom: Nav2 “Failed to make progress”.
+Symptom: Nav2 "Failed to make progress".
 
 - Likely causes:
   - command source locked incorrectly
@@ -74,22 +99,43 @@ Symptom: Nav2 “Failed to make progress”.
 
 Symptom: safety node sees no scans.
 
-- Likely cause: QoS mismatch.
+- Likely cause: QoS mismatch — sensor subscriptions MUST use `BEST_EFFORT`.
 - Files:
   - `src/next_ros2ws_core/src/safety_controller.py`
   - `src/next_ros2ws_tools/src/scan_merger.py`
-- Expected: sensor subscriptions use `BEST_EFFORT`.
+- Expected: `_SENSOR_QOS` profile (defined at top of `safety_controller.py`) uses `ReliabilityPolicy.BEST_EFFORT`.
+
+Symptom: mission stuck in INTERRUPTED and ResumeMission has no effect.
+
+- Likely causes:
+  - `interrupted_by` was set to a non-resumable reason (check via `/mission/status`)
+  - `_mission_token` incremented by a concurrent `ClearMissionState` call
+  - E-STOP is still active
+- Diagnosis:
+```bash
+ros2 service call /mission/status next_ros2ws_interfaces/srv/GetMissionStatus "{}"
+ros2 topic echo /safety/estop_active
+```
 
 Symptom: shelf docking aborts before insertion.
 
 - Likely causes:
-  - refined shelf candidate unstable
-  - opening width insufficient
-  - live geometry/yaw trim thresholds too tight
+  - shelf candidate unstable (hold time < 3s)
+  - opening width insufficient for template dimensions
+  - pre-entry qualification window too tight
 - Files:
   - `src/next_ros2ws_core/src/zone_manager.py`
   - `src/next2_shelf_simple/next2_shelf_simple/shelf_detector.py`
   - `src/next2_shelf_simple/next2_shelf_simple/shelf_geometric_refiner.py`
+- Diagnosis: check `/shelf/status_json` topic output for `candidate_stability_hold_sec` value.
+
+Symptom: shelf detector never finds candidate (30s timeout, then nudge loop).
+
+- Likely causes:
+  - Robot not in front of shelf
+  - Template dimensions (width_min/max) too tight — detector reports no valid candidate even when shelf is present
+  - Shelf detector not enabled (check `/shelf/set_enabled` service state)
+- Fix: widen the template dimensions ±15% margin is applied by mission_manager but the underlying template may be misconfigured.
 
 Symptom: relocalization says success but robot pose is wrong.
 
@@ -101,7 +147,9 @@ Symptom: relocalization says success but robot pose is wrong.
   - `src/next_ros2ws_tools/src/auto_reloc.py`
   - `src/next_ros2ws_tools/config/relocalization_params.yaml`
 
-### 17.4 Common TF Issues
+---
+
+### 17.7 Common TF Issues
 
 Symptom: pose lookups fail between `map` and base frame.
 
@@ -116,7 +164,9 @@ ros2 run tf2_ros tf2_echo odom base_link
 ros2 run tf2_tools view_frames
 ```
 
-### 17.5 Common UI/Backend Issues
+---
+
+### 17.8 Common UI/Backend Issues
 
 Symptom: API route works but UI display is stale.
 
@@ -139,9 +189,148 @@ Symptom: dev page locked unexpectedly.
   - local untracked `operator_access.local.yaml`
   - env vars `NEXT_DEV_UI_PASSWORD` and `NEXT_OPERATOR_ACCESS_FILE`
 
+---
+
+### 17.9 Testing Without Hardware — Simulation Environment
+
+The simulation entry point is `src/ui_ws/launch/launch_sim.launch.py`.
+
+```bash
+# Launch full simulation (Gazebo + Nav2 + UI stack)
+ros2 launch ui_ws launch_sim.launch.py use_sim_time:=true
+
+# Or with a custom world
+ros2 launch ui_ws launch_sim.launch.py use_sim_time:=true world:=/path/to/world.world
+```
+
+Key simulation flags:
+
+| Parameter | Value for sim | Effect |
+|-----------|--------------|--------|
+| `use_sim_time` | `true` | All nodes use `/clock` from Gazebo |
+| `sim_mode` | `true` (auto-set by `launch_sim.launch.py`) | URDF selects Gazebo diff-drive plugin instead of `KincoHardwareInterface` |
+
+Default world file: `src/ui_ws/worlds/small_warehouse.world`
+
+**Note on `sim_mode` vs `use_sim_time`:**
+- `use_sim_time=true` affects ROS clock only.
+- `sim_mode=true` selects the Gazebo control plugin in the URDF via `rsp.launch.py`. Both must be set for a complete simulation.
+
+When testing safety controller behavior in simulation:
+- `/scan` and `/scan2` are published by Gazebo's LiDAR plugins.
+- The QoS on simulated scans may differ from real hardware — if the safety controller appears obstacle-blind, check that the Gazebo plugin is publishing with `BEST_EFFORT` or that the safety controller's sensor subscriptions are using a compatible QoS.
+
+---
+
+### 17.10 Log Locations
+
+Stack process logs are written by `stack_manager.py`:
+
+```
+{repo_dir}/log/stack_manager/
+    nav_{stack_name}_{timestamp}.log    ← navigation stack stdout/stderr
+    slam_{stack_name}_{timestamp}.log   ← SLAM stack stdout/stderr
+    owner.lock                          ← stack ownership lock file
+```
+
+`repo_dir` is resolved by `stack_manager._resolve_ui_root()` — typically the workspace root where the `src/ui_ws` tree is located. The resolved path is logged at startup:
+```
+INFO: repo_dir: /home/next/testBuild
+INFO: stack logs: /home/next/testBuild/log/stack_manager
+```
+
+To find the latest logs:
+```bash
+ls -lt ~/testBuild/log/stack_manager/ | head -10
+```
+
+ROS 2 node logs (separate from stack process logs):
+```bash
+~/.ros/log/
+```
+
+SQLite database:
+```bash
+~/DB/robot_data.db
+```
+
+Event log (JSONL, grows indefinitely — see maintenance notes):
+- Location defined in `next_ops.py` event log path constant. Check the source for the exact path if it has been customized via environment variable.
+
+---
+
+### 17.11 Database Inspection
+
+The runtime database is at `~/DB/robot_data.db`.
+
+```bash
+# View schema
+sqlite3 ~/DB/robot_data.db .schema
+
+# List all zones
+sqlite3 ~/DB/robot_data.db "SELECT id, name, x, y FROM zones;"
+
+# List all paths
+sqlite3 ~/DB/robot_data.db "SELECT id, name FROM paths;"
+
+# Inspect current mission state
+sqlite3 ~/DB/robot_data.db "SELECT * FROM mission_state;"
+
+# List map layers
+sqlite3 ~/DB/robot_data.db "SELECT id, name, type FROM map_layers;"
+
+# Inspect UI mappings (topic overrides)
+sqlite3 ~/DB/robot_data.db "SELECT * FROM ui_mappings;"
+
+# Count events in event log table (if stored in DB rather than JSONL)
+sqlite3 ~/DB/robot_data.db "SELECT COUNT(*) FROM events;"
+```
+
+Useful when debugging mission stuck states:
+```bash
+sqlite3 ~/DB/robot_data.db "SELECT running, pending_resume, interrupted_by, progress, mission_type FROM mission_state;"
+```
+
+To reset a stuck mission state manually (use only as last resort — prefer the `/mission/clear` service):
+```bash
+sqlite3 ~/DB/robot_data.db "UPDATE mission_state SET running=0, pending_resume=0, interrupted_by='' WHERE id=1;"
+```
+
+---
+
 ## 18. How To Safely Modify The Codebase
 
-### 18.1 Add A New ROS 2 Node
+### 18.1 Which Nodes Are Hot-Restartable vs Require Full Relaunch
+
+Not all nodes can be safely restarted in isolation. The following classification is based on state ownership and ROS graph coupling:
+
+**Hot-restartable (restart without full stack relaunch):**
+
+| Node | Why safe to restart |
+|------|-------------------|
+| `safety_controller` | Stateless between commands — subscribes and gates. No persistent state. |
+| `keepout_zone_publisher` | Purely reactive — rebuilds state from subscriptions. |
+| `scan_merger` | Stateless scan aggregation — reconnects on restart. |
+| `auto_reloc` | One-shot relocalization — restarting just reruns it. |
+| `map_dotted_truth_worker` | Subprocess, not a ROS node — spawned per-request. |
+| Flask web UI (`zone_web_ui`) | Reconnects to `RosBridge` on restart. Session state lost. |
+
+**Requires full stack relaunch or careful sequencing:**
+
+| Node | Why restart is risky |
+|------|---------------------|
+| `mission_manager` | Owns mission state. On restart, transitions RUNNING→PAUSED. Must call ResumeMission after restart. |
+| `zone_manager` | Active Nav2 goal is abandoned on restart. Must clear and reissue. |
+| `navigation_arbitrator` | Active goal handle is lost. Nav2 may be left executing an orphan goal. Cancel via Nav2 directly before restarting. |
+| `stack_manager` | Manages subprocess lifecycle. Restarting kills nav/slam subprocesses. Full relaunch needed. |
+| `map_manager` | Holds active map state. Restarting requires re-selecting the map. |
+| `docking_supervisor` | Active insertion will be abandoned. Motion authority lease expires. Robot stops safely. |
+
+**General rule:** Any node that holds action client goal handles or motion authority leases should be considered non-hot-restartable. Always call the appropriate cancel/clear service before restarting these nodes.
+
+---
+
+### 18.2 Add A New ROS 2 Node
 
 Inspect and edit:
 
@@ -156,7 +345,7 @@ Also:
 - decide whether the node belongs in the management plane or should be stack-scoped
 - add tests if the node contains control logic
 
-### 18.2 Add A New Package
+### 18.3 Add A New Package
 
 Inspect:
 
@@ -170,7 +359,7 @@ Then:
 - update mirror tooling if needed
 - add launch integration only after deciding ownership and startup mode
 
-### 18.3 Add A New Topic
+### 18.4 Add A New Topic
 
 Inspect:
 
@@ -184,7 +373,7 @@ If the topic is UI-configurable:
 - add route/UI exposure if needed
 - ensure DB-backed UI mappings can override it cleanly
 
-### 18.4 Add A New Service
+### 18.5 Add A New Service
 
 Inspect:
 
@@ -193,7 +382,7 @@ Inspect:
 - provider node in `next_ros2ws_core` or `next_ros2ws_tools`
 - `RosBridge` and `zone_web_ui` if the web API should expose it
 
-### 18.5 Add A New Parameter
+### 18.6 Add A New Parameter
 
 Inspect:
 
@@ -206,7 +395,7 @@ Guidance:
 - prefer `robot.yaml` for custom Python nodes
 - prefer `nav2_params.yaml` for Nav2-owned parameters
 
-### 18.6 Add A Launch Argument
+### 18.7 Add A Launch Argument
 
 Inspect:
 
@@ -219,7 +408,7 @@ Keep launch arguments consistent across:
 - simulation launch
 - direct navigation/slam launches when applicable
 
-### 18.7 Add A UI Feature
+### 18.8 Add A UI Feature
 
 Inspect:
 
@@ -234,7 +423,7 @@ Guidance:
 - put ROS/domain logic in `RosBridge`
 - put reusable policy/validation in `next_ops.py` if it is not ROS-specific
 
-### 18.8 Add A Backend Endpoint
+### 18.9 Add A Backend Endpoint
 
 Inspect:
 
@@ -242,7 +431,7 @@ Inspect:
 - `RosBridge` for implementation
 - `next_ops.py` for permission or validation helpers
 
-### 18.9 Add A New Robot Config Option
+### 18.10 Add A New Robot Config Option
 
 Inspect:
 
@@ -251,7 +440,7 @@ Inspect:
 - `src/ui_ws/config/robot_profiles/*.yaml`
 - `src/ui_ws/config/robot_runtime_config/`
 
-### 18.10 Add A New Navigation Behavior
+### 18.11 Add A New Navigation Behavior
 
 Choose the right layer first:
 
@@ -260,7 +449,7 @@ Choose the right layer first:
 - public request arbitration change: `navigation_arbitrator`
 - mission-level sequencing change: `mission_manager`
 
-### 18.11 Add A New Sensor
+### 18.12 Add A New Sensor
 
 Inspect:
 
@@ -268,7 +457,7 @@ Inspect:
 - `src/ui_ws/config/robot_profiles/*.yaml`
 - `scan_merger`, `RosBridge`, or safety code if the sensor changes runtime perception
 
-### 18.12 Add A New Safety Rule
+### 18.13 Add A New Safety Rule
 
 Inspect:
 
@@ -281,7 +470,7 @@ Be careful:
 - command gating is safety-critical
 - keepout bridge semantics must stay consistent with costmap filters
 
-### 18.13 Add A New Test
+### 18.14 Add A New Test
 
 Good targets:
 
@@ -289,20 +478,22 @@ Good targets:
 - `RosBridge` storage and normalization routines
 - route-level behavior in `zone_web_ui.py`
 
-Best missing targets:
+Best missing targets (no tests currently exist for these):
 
 - `zone_manager`
 - `safety_controller`
 - `scan_merger`
 - `auto_reloc`
 
-### 18.14 Update Documentation After Changes
+### 18.15 Update Documentation After Changes
 
 Update:
 
 - this manual
 - `wiki/Home.md` if the operational entry points change
 - `src/ui_ws/README.md` only after confirming it still reflects the live architecture
+
+---
 
 ## 19. QA & Manual Testing Checklist
 
@@ -343,7 +534,7 @@ This checklist tracks the functional verification of the robot stack, including 
 - **2D Map Tools:**
   - [x] Draw/Erase on Map (Brush sizing)
   - [x] Dotted Map vs. Truth Map visualization
-  - [ ] Map Stitching
+  - [x] Map Stitching
 - **Zones & POIs:**
   - [x] Point Adding (Normal, Action, Charge)
   - [x] Point manipulation (Move/Rotate Heading)

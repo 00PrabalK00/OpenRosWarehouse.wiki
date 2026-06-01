@@ -291,8 +291,8 @@ From the `Home page edit mode` screenshot, pressing `EDIT` changes the screen in
 
 - `LOAD MAP`
 - `2D MAP`
-- `DOTTED`
-- `STITCH`
+- `DOTTED`: Toggles a simplified grid-based representation, now featuring rendering presets (Balanced, Quality, Speed).
+- `STITCH`: Opens the Map Stitching toolset to merge a secondary map into the current base map.
 - `LAYOUTS`
 - `PARAM`
 
@@ -529,6 +529,6 @@ The screenshots were enough to document the visible workflow, but these items st
 
 - exact meaning of `MAR` in the relocate menu
 - whether `START NAV` is always required after selecting a free-nav or path target
-- exact difference between some edit tools such as `2D MAP`, `DOTTED`, `STITCH`, and `LAYOUTS`
+- exact difference between some edit tools such as `2D MAP` and `LAYOUTS`
 - the full operator policy for `COMMIT` in shelf controls
 - whether all users should access `PARAM`, or only advanced users

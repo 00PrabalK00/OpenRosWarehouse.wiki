@@ -26,7 +26,22 @@ Developer note:
 
 - `zone_manager` is not a thin wrapper over Nav2. It adds path segmentation, per-waypoint actions, shelf checks, pre-alignment, insertion takeover, and retry behavior.
 
-### 10.2 Mission Subsystem
+#### 10.1.1 Navigation Arbitration — Preventing Goal Races
+
+`navigation_arbitrator.py` owns all outbound Nav2 goal submissions. Its purpose is to prevent concurrent or stale goals from reaching the action server simultaneously.
+
+Key design decisions:
+
+- Uses a dedicated callback group (`ReentrantCallbackGroup`) so that incoming service calls never block the ROS executor while a goal is in flight.
+- Maintains a single active goal handle internally — any new goal request cancels the previous before accepting the new one.
+- `zone_manager` submits through the arbitrator rather than calling Nav2 directly, so all goal lifecycle events pass through one serialization point.
+- Callers receive a failure response immediately if the arbitrator is in a transitional state (canceling previous goal) and cannot accept yet.
+
+This design eliminates the orphan-goal race that would otherwise occur when a stop request arrives while Nav2 is mid-execution.
+
+---
+
+### 10.2 Mission Sequencer
 
 Main files:
 
@@ -34,12 +49,87 @@ Main files:
 - `src/next_ros2ws_core/src/action_registry.py`
 - `src/next_ros2ws_core/src/db_manager.py`
 
-Mission behavior:
+#### 10.2.1 State Machine
 
-- Stores running state in DB.
-- Dispatches one zone at a time via public `GoToZone`.
-- Can pause or be interrupted by E-stop.
-- Supports lift and shelf-related post-arrival actions via configured mappings and status topics.
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+
+    IDLE --> RUNNING : StartSequence(zones[])\nzones validated, progress=0, token++
+
+    RUNNING --> RUNNING : goal succeeded → post-arrival\nthen dispatch next zone
+    RUNNING --> COMPLETED : goal succeeded AND last zone
+    RUNNING --> INTERRUPTED : E-STOP received\nreason=estop, pending_resume=True
+    RUNNING --> INTERRUPTED : Manual stop\nreason=manual, pending_resume=True
+    RUNNING --> INTERRUPTED : Goal failure\nreason=nav_failed or action_failed
+    RUNNING --> PAUSED : Node restart detected\nreason=restart
+
+    INTERRUPTED --> RUNNING : ResumeMission\ntoken++, dispatch next zone
+    PAUSED --> RUNNING : ResumeMission\ntoken++, dispatch next zone
+
+    INTERRUPTED --> IDLE : ClearMissionState\ngoal canceled, token++
+    PAUSED --> IDLE : ClearMissionState\ngoal canceled, token++
+    RUNNING --> IDLE : ClearMissionState\ngoal canceled, token++
+    COMPLETED --> IDLE : ClearMissionState
+```
+
+State derivation is computed, not stored directly. From `_mission_state_locked()`:
+
+| Condition | Reported State |
+|-----------|---------------|
+| `running == True` | `RUNNING` |
+| `interrupted_by` is set | `INTERRUPTED` |
+| `pending_resume == True` | `PAUSED` |
+| `progress >= len(data)` and no pending | `COMPLETED` |
+| otherwise | `IDLE` |
+
+#### 10.2.2 Token Race-Prevention Pattern
+
+Every long-running callback captures the token at entry:
+
+```python
+token = self._mission_token
+# ... async work ...
+if token != self._mission_token:
+    return  # stale — a new mission started or was cleared
+```
+
+Token is incremented on:
+- `StartSequence` — prevents any pre-existing callback from advancing the new mission
+- `ResumeMission` — same guarantee on resume
+- `ClearMissionState` — invalidates all in-flight callbacks immediately
+
+**Known limitation (Bug 4):** The token is checked at goal dispatch and again during execution, but there is a narrow window between Nav2 goal acceptance and the first in-execution token check where a `ClearMissionState` call could theoretically leave an orphan Nav2 goal running one step. See the Debugging manual for mitigation.
+
+#### 10.2.3 Zone Post-Arrival Sequence
+
+After a navigation goal succeeds, the mission manager executes post-arrival logic before advancing `progress`:
+
+```
+1. Load zone_meta + action_point_config from SQLite
+2. If action == "charge":
+       Wait for charge_duration (seconds from config)
+3. If recognize == True:
+       Run shelf recognition workflow (see §10.5)
+4. If action is configured:
+       Execute action via action_registry
+       Wait for completion or timeout
+5. progress += 1
+6. Persist state to SQLite (mission_state table)
+7. If progress < len(zones): dispatch next zone
+   Else:                     transition to COMPLETED
+```
+
+#### 10.2.4 Persistence Model
+
+Every state change is written to the `mission_state` table in `~/DB/robot_data.db` via `db_manager.save_mission_state()`.
+
+On node restart:
+- State is loaded from SQLite via `_load_state_from_database()`.
+- Legacy fallback: if the database row is empty, reads from `~/mission_state.yaml` (deprecated path) and migrates to the database.
+- A `running=True` state loaded from DB is treated as if the node restarted mid-mission — the mission transitions to `PAUSED` (`pending_resume=True`, `interrupted_by=''`), awaiting an explicit `ResumeMission`.
+
+---
 
 ### 10.3 Map And Editor Subsystem
 
@@ -49,15 +139,59 @@ Main files:
 - `src/next_ros2ws_core/src/map_layer_manager.py`
 - `src/next_ros2ws_core/src/map_editor_manager.py`
 - `src/next_ros2ws_core/src/map_dotted_truth.py`
+- `src/next_ros2ws_core/src/map_dotted_truth_worker.py`
 - `src/next_ros2ws_web/src/dotted_map.py`
 
 Division of responsibility:
 
-- `map_manager`: upload/import/select active map.
-- `map_layer_manager`: DB-backed filter object storage.
+- `map_manager`: upload, import, select active map.
+- `map_layer_manager`: DB-backed filter object storage (keepout shapes, speed zones).
 - `map_editor_manager`: staging and export of edited maps.
-- `map_dotted_truth.py`: keeps dotted/source map metadata coherent.
-- `next_ros2ws_web/dotted_map.py`: heavy dotted-render algorithm for UI presentation.
+- `map_dotted_truth.py`: keeps dotted/source map metadata coherent — freshness checking and subprocess dispatch.
+- `map_dotted_truth_worker.py`: the actual grid-quantized dot overlay renderer, run as a subprocess.
+- `next_ros2ws_web/dotted_map.py`: sophisticated dotted-render algorithm for UI presentation (Hough-based wall extraction, clustering, snapping, deduplication, bridging).
+
+#### 10.3.1 Dotted Truth Generation Pipeline
+
+**Generator ID:** `grid-quantized-dots-v1`
+
+**Trigger:** `map_manager._ensure_dotted_truth()` is called on every map load.
+
+```
+1. Build plan: identify source PGM path and output path
+2. Freshness check:
+       Does dotted image exist?
+       AND mtime(dotted) >= mtime(source)?
+       AND metadata block matches?
+   → If fresh: skip
+   → If stale: continue
+3. Spawn map_dotted_truth_worker.py as a subprocess
+4. Worker generates the grid-quantized dot overlay PGM
+5. Update map YAML: add/update next_dotted_truth metadata block
+```
+
+The resulting map YAML block looks like:
+
+```yaml
+next_dotted_truth:
+  enabled: true
+  generator: grid-quantized-dots-v1
+  source_image: original.pgm
+  image: original_dotted_truth.pgm
+```
+
+**Python interpreter resolution order** (for the worker subprocess):
+
+1. `NEXT_DOTTED_MAP_PYTHON` environment variable
+2. `NEXT_DOTTED_MAP_VENV` environment variable
+3. `.dotted_map_venv` in workspace root
+4. System `python3`
+
+**Important: the dotted overlay is display-only.** It does not affect SLAM, Nav2 costmaps, or navigation in any way. SLAM and navigation always use the original occupancy PGM.
+
+**Discrepancy to note:** All quality presets (`balanced`, `speed`, `quality`) resolve to the same internal `_CLEAN_PRESET`. The parameter is accepted for API compatibility but has no effect on rendering output.
+
+---
 
 ### 10.4 Robot Profile And Deployment Subsystem
 
@@ -77,9 +211,11 @@ Capabilities:
 - Deployment snapshots and rollback.
 - Bringup smoke wizard.
 
-This subsystem is powerful but concentrated inside `RosBridge`, which is a maintainability risk.
+This subsystem is powerful but heavily concentrated inside `RosBridge`, which is a maintainability risk.
 
-### 10.5 Shelf Docking Subsystem
+---
+
+### 10.5 Shelf Detection And Docking Subsystem
 
 Main files:
 
@@ -93,57 +229,241 @@ Main files:
 - `src/next_ros2ws_core/src/docking_supervisor.py`
 - `src/next_ros2ws_core/src/zone_manager.py`
 
-Flow:
+#### 10.5.1 Full Detection-to-Dock Pipeline
 
-1. Shelf detector finds reflector hotspots.
-2. Geometric refiner validates and refines the pose.
-3. `zone_manager` builds a shelf docking plan.
-4. `zone_manager` follows pre-entry Nav2 segments.
-5. When aligned, `zone_manager` takes motion authority and runs local insertion using `FrozenInsertionController`.
+The pipeline is triggered when a zone's `action_point_config` has `point_type='shelf'` AND `recognize=True`.
+
+```mermaid
+sequenceDiagram
+    participant MM as MissionManager
+    participant DB as SQLite DB
+    participant SD as ShelfDetector node
+    participant ZM as ZoneManager
+    participant DS as DockingSupervisor
+    participant NAV as Nav2
+
+    MM->>DB: Load zone_meta + action_point_config
+    MM->>DB: Read shelf template (family_key, dimensions)
+    Note over MM: template dims: width_min/max, depth_min/max
+
+    MM->>SD: /{shelf_detector_node}/set_parameters\n(expected_width_min/max ± 15% margin,\n expected_depth_min/max)
+    MM->>SD: /shelf/set_enabled (SetBool, True)
+
+    loop Poll /shelf/status_json (timeout 30s)
+        SD-->>MM: JSON status_json
+        alt valid candidate AND stability_hold >= 3s
+            MM->>SD: /shelf/commit (Trigger)
+            Note over SD: Locks pose as CommittedDockFrame
+        else not found after timeout
+            MM->>NAV: Angular nudge maneuver\n(shelf_detection_nudge_angular_speed_rad_s)
+        end
+    end
+
+    MM->>ZM: Trigger docking with CommittedDockFrame
+    ZM->>DS: Build docking plan from template dimensions
+    Note over DS: Derive safety profile:\n carried_load_width_m\n carried_load_depth_m\n carried_load_padding_m\n exclusion_radius_m
+    ZM->>NAV: Follow pre-entry Nav2 segments
+    ZM->>DS: Acquire MotionAuthorityLease
+    DS->>DS: FrozenInsertionController: straight insertion
+    DS-->>ZM: SUCCESS or FAULT
+```
+
+#### 10.5.2 DockingSupervisor FSM
+
+```mermaid
+stateDiagram-v2
+    [*] --> IDLE
+
+    IDLE --> SEARCH : start docking
+    IDLE --> FAULT : unexpected error
+
+    SEARCH --> CANDIDATE_TRACKING : candidate found
+    SEARCH --> ABORT_STOP : abort requested
+
+    CANDIDATE_TRACKING --> SEARCH : candidate lost
+    CANDIDATE_TRACKING --> QUALIFY : candidate stable
+    CANDIDATE_TRACKING --> ABORT_STOP : abort requested
+
+    QUALIFY --> SEARCH : qualification failed
+    QUALIFY --> PRE_ALIGN_CENTERLINE : qualified
+    QUALIFY --> ABORT_STOP : abort requested
+
+    PRE_ALIGN_CENTERLINE --> HOLD_STABLE : aligned
+    PRE_ALIGN_CENTERLINE --> CONTROLLED_RETREAT : misaligned
+    PRE_ALIGN_CENTERLINE --> ABORT_STOP : abort requested
+
+    HOLD_STABLE --> COMMIT_DOCK_FRAME : stable hold achieved
+    HOLD_STABLE --> ABORT_STOP : abort requested
+
+    COMMIT_DOCK_FRAME --> MOVE_TO_ENTRY : frame committed
+    MOVE_TO_ENTRY --> INSERT : at entry point
+    INSERT --> VERIFY_SEATED : depth reached
+    VERIFY_SEATED --> SUCCESS : seated confirmed
+
+    ABORT_STOP --> CONTROLLED_RETREAT : stopped
+    CONTROLLED_RETREAT --> SEARCH : retry
+    CONTROLLED_RETREAT --> IDLE : done
+    CONTROLLED_RETREAT --> FAULT : retreat failed
+
+    FAULT --> IDLE : recovery
+```
+
+The `_ALLOWED_TRANSITIONS` dictionary in `docking_supervisor.py` enforces these edges — any transition not in the map raises an error.
+
+#### 10.5.3 Straight Insertion Controller
+
+`docking_insertion_controller.py` implements a `FrozenInsertionController` that:
+
+- Outputs **pure forward motion only** — zero lateral velocity is commanded.
+- Uses jerk-limited acceleration ramp up to insert speed.
+- Monitors force/depth feedback to detect seated state.
+- Validates motion authority epoch on every command cycle to prevent stale commands from running after a lease has been revoked.
+- Has an independent no-progress timeout watchdog.
+
+#### 10.5.4 Motion Authority Leasing
+
+Defined in `docking_contracts.py` as `MotionAuthorityLease`:
+
+| Field | Purpose |
+|-------|---------|
+| `owner` | Which component holds authority (`MotionAuthorityOwner` enum) |
+| `epoch` | Monotonically increasing integer — revoked when incremented |
+| `state` | Current lease state |
+| `expires_at_sec` | Wall-clock expiry (prevents indefinite holds) |
+
+Any component that receives a command with a stale epoch silently discards it. This prevents orphan motion commands from a previous insertion attempt from executing if the supervisor restarts or aborts.
+
+**Known bug (Bug 5):** If no shelf safety profile is available and a `lift_up` is executed, the mission manager falls through silently without warning the operator. See the Debugging manual.
+
+---
 
 ## 11. Algorithms And Control Flows
 
-### 11.1 Safety Gating
+### 11.1 Safety Controller — Layered Safety
 
 Main code:
 
 - `src/next_ros2ws_core/src/safety_controller.py`
 
-Algorithm summary:
+#### 11.1.1 Safety Priority Stack
 
-1. Read incoming command and determine intended direction (stopped, forward, reverse, turning).
-2. Read localization confidence from AMCL covariance proxy.
-3. Prefer union point cloud from `scan_merger`; if stale, fall back to raw scans.
-4. **Advanced Scan Filtering**: When using raw scans (e.g., in recessed body pockets), filters out self-echoes using `raw_scan_self_echo_range_m` and `raw_scan_opening_half_angle_deg`.
-5. Transform points into robot base frame.
-6. Ignore likely body echoes using footprint/body heuristics.
-7. **Sector-Based Classification**: Classifies obstacles into 8 sectors (N, NE, E, SE, S, SW, W, NW).
-8. **Motion Component Blocking**: Determines which specific motion components (forward, reverse, left_turn, right_turn) are blocked based on sector occupancy.
-9. **Debug Visualization**: Publishes `MarkerArray` to `/safety/debug_markers` for real-time visualization of safety zones and classification reasons in RVIZ.
-10. Determine blocked direction and optional speed scale.
-11. Publish either zeroed command, slowed command, or pass-through command.
-12. Publish state topics for UI and costmap-filter bridge.
+From highest to lowest priority (hardcoded in `SafetyController`):
 
-Important thresholds:
+| Priority | Condition | Notes |
+|----------|-----------|-------|
+| 1 (highest) | **E-STOP** | Manual override — never bypassed. NOT cleared by manual override flag. |
+| 2 | **Localization confidence** | Zero-only stop: AMCL covariance proxy, configurable epsilon. |
+| 3 | **Obstacle distance / TTC** | LiDAR time-to-collision model. |
 
-- `obstacle_hard_stop_distance_m`
-- `obstacle_emergency_stop_distance_m`
-- `ttc_stop_sec`
-- `ttc_warn_sec`
-- `obstacle_forward_half_angle_deg`
-- `obstacle_rear_half_angle_deg`
-- `raw_scan_self_echo_range_m`
-- `raw_scan_opening_half_angle_deg`
-- `obstacle_min_points`
+Manual override disables obstacle detection AND localization gating. It does **not** disable E-STOP.
 
-Edge cases:
+```mermaid
+flowchart TD
+    CMD[Incoming cmd_vel] --> ESTOP{E-STOP active?}
+    ESTOP -->|Yes| ZERO1[Publish zero cmd_vel]
+    ESTOP -->|No| OVERRIDE{Manual override?}
 
-- QoS mismatch causes silent blindness.
-- Wrong base frame can misclassify front/rear obstacles.
-- Manual override bypasses obstacle/localization gating except hard E-stop.
-- Self-echoes in recessed lidar pockets can cause phantom stops if filtering is not tuned.
+    OVERRIDE -->|Yes| PASSTHRU[Pass through to wheel controller]
+    OVERRIDE -->|No| LOCCHECK{Localization\nconfidence ≤ epsilon?}
 
-### 11.2 Dual-LiDAR Scan Merge
+    LOCCHECK -->|Yes| ZERO2[Publish zero cmd_vel]
+    LOCCHECK -->|No| OBSCHECK{Obstacle within\nhardstop zone\nOR TTC < stop_threshold?}
+
+    OBSCHECK -->|Yes| DIRESCAP{Directional\nescape allowed?}
+    DIRESCAP -->|Yes| ESCAPEPASS[Allow reverse escape\neven with front obstacle]
+    DIRESCAP -->|No| ZERO3[Publish zero cmd_vel]
+    OBSCHECK -->|No| TTCWARN{TTC < warn\nOR distance < warning?}
+
+    TTCWARN -->|Yes| SLOWDOWN[Scale speed down\nmin=0.25, publish slowed cmd]
+    TTCWARN -->|No| PASSTHRU2[Pass through to wheel controller]
+```
+
+#### 11.1.2 Obstacle Detection Pipeline
+
+Input topics:
+- `/scan` — front LiDAR
+- `/scan2` — rear LiDAR
+- `/scan_combined_cloud` — merged PointCloud2 from `scan_merger`
+
+Processing steps:
+
+1. **Body echo filter:** Exclude returns in the range `0.14m – 0.18m` (robot body self-reflection in recessed lidar pockets).
+2. **Directional segmentation:** Front sector ±70° half-angle, rear sector ±70° half-angle.
+3. **Median filtering:** 5-bin window over point distances.
+4. **Distance zone classification:**
+
+| Zone | Autonomous | Manual |
+|------|-----------|--------|
+| Critical (hard stop) | 0.22m | 0.05m |
+| Hard stop threshold | 0.35m | 0.35m |
+| Warning | 0.60m | 0.60m |
+| Safe | 1.00m | 1.00m |
+
+5. **TTC model:**
+   - STOP if TTC < 0.9s
+   - WARN if TTC < 1.6s
+   - Slowdown scale min: 0.25, TTC buffer: 0.7s, distance buffer: 0.25m
+
+6. **Confirm frames:** Obstacle must be present for `obstacle_stop_confirm_frames` (default 2) consecutive cycles to trigger stop. Clear requires `obstacle_clear_confirm_frames` (default 3) clean cycles.
+
+Important thresholds (all configurable via ROS parameters):
+
+| Parameter | Default |
+|-----------|---------|
+| `autonomous_critical_zone_m` | 0.22 |
+| `manual_critical_zone_m` | 0.05 |
+| `obstacle_hard_stop_distance_m` | 0.35 |
+| `ttc_stop_sec` | 0.9 |
+| `ttc_warn_sec` | 1.6 |
+| `obstacle_forward_half_angle_deg` | 70 |
+| `obstacle_rear_half_angle_deg` | 70 |
+| `obstacle_min_points` | 4 |
+
+QoS note: Sensor subscriptions use `BEST_EFFORT` (`_SENSOR_QOS`). LiDAR drivers publish with `BEST_EFFORT`. Using `RELIABLE` results in zero messages — the safety controller would be obstacle-blind.
+
+#### 11.1.3 Localization Monitor
+
+- Subscribes to `/amcl_pose` (`PoseWithCovarianceStamped`).
+- Uses the diagonal x,y covariance elements as a confidence proxy.
+- Applies exponential confidence scoring internally.
+- Zero-only stop: only stops the robot when confidence is at or below `localization_zero_stop_epsilon` (default: 0.0 — effectively only on true zero confidence).
+- Threshold params (`confidence_threshold`, `confidence_resume_threshold`) are retained for backward compatibility and diagnostics, but the primary gate is the epsilon check.
+
+#### 11.1.4 Manual Override Scope
+
+| Behavior | Manual Override Effect |
+|----------|----------------------|
+| Obstacle detection stop | **Disabled** |
+| Localization confidence stop | **Disabled** |
+| E-STOP | **Not affected — always active** |
+| Directional reverse escape | Always enabled regardless of obstacle state |
+
+---
+
+### 11.2 Zone Arrival Validation
+
+Main code: `zone_manager.py`
+
+Arrival is validated using **footprint collision** rather than pure Euclidean point-in-circle:
+
+| Parameter | Default | Purpose |
+|-----------|---------|---------|
+| `zone_arrival_footprint_polygon` | 0.40m front, 0.37m side box | Robot footprint projected at zone |
+| `zone_arrival_footprint_padding` | 0.02m | Safety buffer added to footprint polygon |
+| `zone_position_tolerance` | 0.10m | Secondary Euclidean distance check |
+
+Validation flow:
+1. Read robot pose from TF buffer (`base_link` frame relative to `map`).
+2. Project robot footprint polygon at current pose.
+3. Check if padded footprint intersects the zone boundary polygon.
+4. Apply secondary `zone_position_tolerance` check (0.10m radius from zone center).
+5. Both checks must pass for arrival to be confirmed.
+
+This means a robot that stops geometrically close to a zone boundary but whose footprint does not intersect the zone will NOT be considered arrived. This prevents false arrivals from diagonal approaches.
+
+---
+
+### 11.3 Dual-LiDAR Scan Merge
 
 Main code:
 
@@ -160,11 +480,15 @@ Algorithm:
 
 Important assumptions:
 
-- Frame transforms exist or fallback mount poses are correct.
+- Frame transforms exist, or fallback mount poses are correct.
 - Partial fallback is allowed when one side is late.
 - The merged output is a safety visualization/product, not a SLAM input by default.
 
-### 11.3 Correlative Relocalization
+**Known issue (Bug 6):** Division by `angle_increment` is performed internally. An `isfinite` check is present but there is no explicit guard against a zero increment value. A malformed scan message with `angle_increment = 0.0` that somehow passes the `isfinite` check would cause a divide-by-zero. In practice this does not occur with standard LiDAR drivers but should be validated when adding new sensor sources.
+
+---
+
+### 11.4 Correlative Relocalization
 
 Main code:
 
@@ -183,13 +507,15 @@ Algorithm:
 
 Why it exists:
 
-- To recover localization without relying purely on AMCL’s existing estimate.
+- To recover localization without relying purely on AMCL's existing estimate.
 
 Risk:
 
-- This node has many thresholds and can appear “successful” while still choosing a poor candidate if validation is made too lenient.
+- This node has many thresholds and can appear "successful" while still choosing a poor candidate if validation is made too lenient.
 
-### 11.4 Path Following Semantics
+---
+
+### 11.5 Path Following Semantics
 
 Main code:
 
@@ -210,7 +536,9 @@ The custom `FollowPath` action is semantic, not just geometric. It supports:
 - optional zone action
 - optional shelf docking behavior
 
-### 11.5 Shelf Handoff And Local Insertion
+---
+
+### 11.6 Shelf Handoff And Local Insertion
 
 Main code:
 
@@ -238,19 +566,7 @@ Important safety/quality mechanisms:
 - pose-jump rejection
 - no-progress timeout
 
-### 11.6 Dotted Map Rendering
-
-Main files:
-
-- `src/next_ros2ws_web/src/dotted_map.py`
-- `src/map_editor/src/dotted_map.py`
-
-There are two dotted-map implementations:
-
-- `next_ros2ws_web/src/dotted_map.py`: sophisticated version for UI rendering, with component scoring, Hough-based wall segment extraction, clustering, snapping, deduplication, bridging, and multiple presets.
-- `map_editor/src/dotted_map.py`: simpler legacy/standalone version.
-
-This duplication is a technical-debt item.
+---
 
 ## 12. UI And Backend Architecture
 
@@ -292,7 +608,9 @@ Despite its name, `RosBridge` is not just a ROS bridge. It is effectively the ap
 
 ### 12.4 Browser-Side ROS
 
-The repository still launches `rosbridge_websocket`, and static assets include:
+**Important architectural note:** The Flask web server uses **pure HTTP polling** — there are no WebSocket events pushed from Flask to the browser. The browser polls REST endpoints for state updates.
+
+The repository also launches `rosbridge_websocket` (port 9090), and static assets include:
 
 - `roslib.min.js`
 - `ros2d.min.js`
@@ -300,8 +618,10 @@ The repository still launches `rosbridge_websocket`, and static assets include:
 
 So the UI is hybrid:
 
-- some interactions use Flask endpoints backed by `RosBridge`
-- some browser features can still use websocket ROS access directly
+- most interactions use Flask HTTP endpoints backed by `RosBridge`
+- the browser can additionally subscribe to ROS topics directly via the rosbridge WebSocket (port 9090) — this is a separate connection path from Flask
+
+Do not confuse Flask HTTP polling with the rosbridge WebSocket subscription path. They are independent.
 
 ### 12.5 Auth And Permissions
 
@@ -315,29 +635,23 @@ So the UI is hybrid:
 
 Permissions are checked at route level for newer settings/robot-model workflows.
 
-Security notes:
+Security notes (see Debugging manual §17 for full bug details):
 
-- the dev-panel password is plaintext in YAML
-- default session secret has a development fallback and should be overridden with `NEXT_WEB_UI_SESSION_SECRET`
-- default login fallback creates `admin/admin` in the DB if no users exist
+- Passwords are hashed with SHA-256 without salt — vulnerable to rainbow table attacks.
+- Default admin/admin credential is auto-created if no users exist.
+- Session secret has a development fallback and should be overridden with `NEXT_WEB_UI_SESSION_SECRET` in production.
 
 ### 12.6 Desktop App
 
 `desktop_app/` is a thin Electron shell:
 
-- `main.js`: stores connection config, probes `/api/stack/health`, opens the robot-hosted UI, and now persists desktop-only Settings toggles such as `autoConnect`, `maximizeOnStartup`, and proxy mode in the same `connection.json`
-- `preload.js`: exposes safe IPC methods, including desktop settings reads/writes used by the Settings tab
-- `renderer/connect.js`: connect form logic
+- `main.js`: stores connection config, probes `/api/stack/health`, opens the robot-hosted UI, persists desktop-only settings (`autoConnect`, `maximizeOnStartup`, proxy mode) in `connection.json`.
+- `preload.js`: exposes safe IPC methods, including desktop settings reads/writes.
+- `renderer/connect.js`: connect form logic.
 
-It does not replace the backend. It just points a desktop window at the web app.
+It does not replace the backend. It points a desktop window at the web app.
 
-Developer notes:
-
-- The Settings tab now splits responsibility:
-  - browser-safe preferences stay in `localStorage` inside `index.html`
-  - desktop wrapper preferences are bridged through Electron IPC in `desktop_app/preload.js`
-  - firmware update is a backend hook in `zone_web_ui.py` and only works when `NEXT_FIRMWARE_UPDATE_COMMAND` is defined on the host
-- The File Management card no longer contains export/import stubs. It now exports a JSON bundle containing UI preferences, shortcut bindings, topic mappings, and desktop-shell settings when available.
+---
 
 ## 13. Hardware And Sensor Integration
 
@@ -366,10 +680,7 @@ The main URDF switches by `sim_mode`:
 - `sim_mode=true`: include Gazebo diff-drive plugin
 - `sim_mode=false`: include custom ros2_control system plugin `next_motor_interface/KincoHardwareInterface`
 
-Unclear or needs verification:
-
-- The repository does not include the `next_motor_interface` package.
-- Real hardware builds therefore rely on an external workspace or installed package.
+Note: The repository does not include the `next_motor_interface` package. Real hardware builds rely on an external workspace or installed package.
 
 ### 13.3 Sensors
 
@@ -391,7 +702,9 @@ Lift-related defaults:
 - command topic: `/lift/cmd_rpm`
 - status topic: `/lift/status`
 
-Lift actions are currently configured through `action_registry.py` and UI mappings.
+Lift actions are configured through `action_registry.py` and UI mappings.
+
+---
 
 ## 14. Safety System
 

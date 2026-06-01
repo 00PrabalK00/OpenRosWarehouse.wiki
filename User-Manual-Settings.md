@@ -64,6 +64,7 @@ You can customize how the raw laser scan is drawn on the 2D map:
 The Settings tab includes a dedicated **Battery Dashboard**.
 
 This panel provides real-time readouts straight from the BMS (Battery Management System), including:
+- A **Usage History** chart that graphs battery consumption over the last 5 minutes.
 - Voltage and Current draw.
 - Remaining Capacity and Design Capacity.
 - Cell Temperatures.
