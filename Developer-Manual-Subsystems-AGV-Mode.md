@@ -61,25 +61,29 @@ Main files:
 #### 10.2.1 State Machine
 
 ```mermaid
-stateDiagram-v2
-    [*] --> IDLE
+flowchart TD
+    IDLE((IDLE))
+    RUNNING((RUNNING))
+    COMPLETED((COMPLETED))
+    INTERRUPTED((INTERRUPTED))
+    PAUSED((PAUSED))
 
-    IDLE --> RUNNING : StartSequence(zones[])\nzones validated, progress=0, token++
+    Start((Start)) ---> IDLE
 
-    RUNNING --> RUNNING : goal succeeded → post-arrival\nthen dispatch next zone
-    RUNNING --> COMPLETED : goal succeeded AND last zone
-    RUNNING --> INTERRUPTED : E-STOP received\nreason=estop, pending_resume=True
-    RUNNING --> INTERRUPTED : Manual stop\nreason=manual, pending_resume=True
-    RUNNING --> INTERRUPTED : Goal failure\nreason=nav_failed or action_failed
-    RUNNING --> PAUSED : Node restart detected\nreason=restart
+    IDLE --->|StartSequence| RUNNING
 
-    INTERRUPTED --> RUNNING : ResumeMission\ntoken++, dispatch next zone
-    PAUSED --> RUNNING : ResumeMission\ntoken++, dispatch next zone
+    RUNNING --->|goal succeeded| RUNNING
+    RUNNING --->|last zone| COMPLETED
+    RUNNING --->|E-STOP/Manual stop/Goal failure| INTERRUPTED
+    RUNNING --->|Node restart| PAUSED
 
-    INTERRUPTED --> IDLE : ClearMissionState\ngoal canceled, token++
-    PAUSED --> IDLE : ClearMissionState\ngoal canceled, token++
-    RUNNING --> IDLE : ClearMissionState\ngoal canceled, token++
-    COMPLETED --> IDLE : ClearMissionState
+    INTERRUPTED --->|ResumeMission| RUNNING
+    PAUSED --->|ResumeMission| RUNNING
+
+    INTERRUPTED --->|ClearMissionState| IDLE
+    PAUSED --->|ClearMissionState| IDLE
+    RUNNING --->|ClearMissionState| IDLE
+    COMPLETED --->|ClearMissionState| IDLE
 ```
 
 State derivation is computed, not stored directly. From `_mission_state_locked()`:
