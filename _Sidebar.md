@@ -42,7 +42,9 @@
 ◻ <a href="Developer-Manual-Repository-Overview">Repository Overview</a><br>
 ▷ <a href="Developer-Manual-Runtime-And-Launch">Runtime And Launch</a><br>
 ◉ <a href="Developer-Manual-ROS2-Nodes-And-Interfaces">ROS 2 Nodes And Interfaces</a><br>
-≈ <a href="Developer-Manual-Subsystems-And-Algorithms">Subsystems And Algorithms</a><br>
+≈ Subsystems And Algorithms<br>
+  - <a href="Developer-Manual-Subsystems-AGV-Mode">AGV Mode (AMCL)</a><br>
+  - <a href="Developer-Manual-Subsystems-PGV-Mode">PGV Mode (Tags)</a><br>
 ▣ <a href="Developer-Manual-Build-Test-And-Workflow">Build Test And Workflow</a><br>
 ◇ <a href="Developer-Manual-Debugging-And-Safe-Modification">Debugging And Safe Modification</a><br>
 ↗ <a href="Developer-Manual-Integration-Risks-And-Roadmap">Integration Risks And Roadmap</a><br>
