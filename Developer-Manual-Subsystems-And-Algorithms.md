@@ -13,18 +13,22 @@ Main files:
 - `src/next_nav2_controller/src/next_nav2_controller.cpp`
 - `src/next_ros2ws_core/src/navigation_arbitrator.py`
 - `src/next_ros2ws_core/src/zone_manager.py`
+- `nav2_velocity_smoother` (Standard Nav2 node)
 
 Flow:
 
 1. Public requests enter through `navigation_arbitrator`.
 2. `zone_manager` translates semantic zone/path requests into Nav2 goals.
-3. Nav2 `planner_server` and `controller_server` execute.
-4. `NextNav2Controller` computes `cmd_vel`.
-5. `twist_mux` and `safety_controller` handle command arbitration and gating.
+3. `zone_manager` pushes dynamic speed limits to `velocity_smoother` via `/velocity_smoother/set_parameters`.
+4. Nav2 `planner_server` and `controller_server` execute.
+5. `NextNav2Controller` computes `cmd_vel`.
+6. `velocity_smoother` shapes the command for acceleration/jerk and enforces the current speed limit.
+7. `twist_mux` and `safety_controller` handle command arbitration and gating.
 
 Developer note:
 
 - `zone_manager` is not a thin wrapper over Nav2. It adds path segmentation, per-waypoint actions, shelf checks, pre-alignment, insertion takeover, and retry behavior.
+- **Dynamic Speed Smoothing**: Instead of relying on Nav2's internal speed limiting (which can be jerky), the system uses the `velocity_smoother` as a global governor. `zone_manager` monitors the current zone and updates the smoother's parameters in real-time.
 
 #### 10.1.1 Navigation Arbitration — Preventing Goal Races
 
@@ -334,6 +338,64 @@ Defined in `docking_contracts.py` as `MotionAuthorityLease`:
 Any component that receives a command with a stale epoch silently discards it. This prevents orphan motion commands from a previous insertion attempt from executing if the supervisor restarts or aborts.
 
 **Known bug (Bug 5):** If no shelf safety profile is available and a `lift_up` is executed, the mission manager falls through silently without warning the operator. See the Debugging manual.
+
+---
+
+### 10.6 PGV Localization Subsystem
+
+Main files:
+- `src/next_ros2ws_pgv/src/pgv_reader.py`
+- `src/next_ros2ws_pgv/src/pgv_localizer.py`
+- `src/next_ros2ws_pgv/config/tag_map.yaml`
+- `src/next_ros2ws_pgv/config/pgv_localization.yaml`
+
+#### 10.6.1 Localization Flow & Internal Algorithms
+
+```mermaid
+graph TD
+    HW[P+F R3138 Reader] -->|RS-485| Reader[pgv_reader]
+    Reader -->|/pgv/pose| Localizer[pgv_localizer]
+    Reader -->|/pgv/tag| Localizer
+    Map[tag_map.yaml] --> Localizer
+    Localizer -->|/initialpose| AMCL[Nav2 AMCL]
+    Localizer -->|/pgv/corrected_pose| UI[Web UI Visualization]
+```
+
+**Algorithm Details inside `pgv_localizer`:**
+1. **Dead Reckoning Tracking:** The localizer subscribes to `/odom` to track how far the robot has moved since the last valid Matrix Tag was seen (`_dist_since_tag`). If `odom_flip_180` is enabled (for controllers that integrate inverted heading), the localizer applies a $R(\pi)$ rotation to the full pose to recover the physical-frame translation before tracking distance.
+2. **Heading Calculation (Yaw):** By default, the robot's absolute heading is NOT derived from the tag's map orientation. Instead, `use_pgv_angle_for_yaw` (default: True) uses the raw relative angle between the PGV camera and the tag matrix.
+   - Formula: `robot_yaw = pgv_angle - pgv_camera_mount_yaw_deg`.
+   - If the computed heading is exactly 180° off, `pgv_camera_mount_yaw_deg` can be adjusted.
+3. **Data Gating & Rejection:** Readings are actively rejected if:
+   - Tag ID is `0` (the reader reports 0 when it sees only colored tape or bare floor).
+   - Tag ID is not found in the loaded `tag_map.yaml`.
+   - The message timestamp age exceeds `max_reader_age_s` (default: 0.5s), preventing stale data jumps.
+4. **EMA Smoothing:** The localizer applies an Exponential Moving Average to rapid, successive readings of the same tag to suppress high-frequency jitter before publishing the corrected `PoseWithCovarianceStamped`.
+
+#### 10.6.2 Sign Verification Procedure
+
+The PGV reader's orientation relative to the robot base must be verified to ensure the signs of X, Y, and Yaw readings match the `base_link` frame.
+
+```bash
+ros2 run next_ros2ws_pgv pgv_sign_test
+```
+
+1. **Forward (+X)**: Jog robot forward. `pgv/pose.position.x` should increase.
+2. **Left (+Y)**: Jog robot left. `pgv/pose.position.y` should increase.
+3. **CCW (+Yaw)**: Rotate robot counter-clockwise. `pgv/angle_deg` should increase.
+
+**Rule:** If you flip one axis sign, you **must** also flip `pose_yaw_sign` to keep the 2D rotation group consistent. A lone yaw flip without a matching axis flip will result in computed poses jumping to garbage coordinates.
+
+#### 10.6.3 Camera Mounting (Mechanical)
+
+| Property | Value |
+|----------|-------|
+| Mounting Location | Rear centered, 12 cm behind rear chassis edge |
+| Vertical Offset | 10 cm above base_link plane (`z = 0.10`) |
+| X Offset | -0.52 m from base_link |
+| Orientation | Downward-facing, optical axis straight down |
+
+The normal mounting source is the URDF/TF transform (`base_link` $\rightarrow$ `pgv_link`). However, if TF is unavailable, `pgv_localizer` provides fallback parameter mounts (`base_to_pgv_x`, `base_to_pgv_y`, `base_to_pgv_yaw_deg`).
 
 ---
 
@@ -739,13 +801,13 @@ These are converted into:
 flowchart LR
     CMD[cmd_vel sources] --> MUX[twist_mux]
     MUX --> SAFE[safety_controller]
-    LIDAR[scan_combined_cloud / scan / scan2] --> SAFE
-    AMCL[/amcl_pose] --> SAFE
+    LIDAR["scan_combined_cloud / scan / scan2"] --> SAFE
+    AMCL["/amcl_pose"] --> SAFE
     SAFE --> ZERO[zero cmd]
     SAFE --> PASS[pass through]
     SAFE --> FILTER[dynamic keepout/speed state]
     FILTER --> KZP[keepout_zone_publisher]
-    PASS --> WHEEL[/wheel_controller/cmd_vel_unstamped]
+    PASS --> WHEEL["/wheel_controller/cmd_vel_unstamped"]
     ZERO --> WHEEL
 ```
 

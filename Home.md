@@ -111,6 +111,8 @@ graph TD
     LIDAR --> SC
     SD --> SGR
     SGR -->|shelf/refined_status_json| ZM
+    PGVR --> PGVL
+    PGVL -->|/initialpose| Nav2
     ZM -->|set_motion_intent service| CTRL
     MUX --> SC
     SC --> WHEEL
@@ -163,3 +165,4 @@ graph TD
 | `next_nav2_controller` | Custom Nav2 controller plugin with `SetMotionIntent` service | `src/`, `plugin_description.xml` |
 | `next2_shelf_simple` | Shelf detector, geometric refiner, docking geometry | `shelf_detector.py`, `shelf_geometric_refiner.py`, `shelf_docking.py` |
 | `map_editor` | Standalone legacy map editor (currently `COLCON_IGNORE`d) | `src/map_editor_server.py` |
+COLCON_IGNORE`d) | `src/map_editor_server.py` |

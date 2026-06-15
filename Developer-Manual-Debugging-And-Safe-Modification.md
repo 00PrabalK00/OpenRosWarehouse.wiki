@@ -149,7 +149,37 @@ Symptom: relocalization says success but robot pose is wrong.
 
 ---
 
-### 17.7 Common TF Issues
+### 17.7 Common PGV Localization Errors
+
+Symptom: Computed PGV poses jump to garbage coordinates (off the map).
+
+- Likely causes:
+  - You flipped an axis sign (`pose_x_sign` or `pose_y_sign`) without flipping `pose_yaw_sign`. In a 2D rotation group, flipping one translational axis requires flipping the rotational sign to maintain consistency.
+  - The URDF `base_link` to `pgv_link` transform does not match physical reality.
+- Files:
+  - `src/next_ros2ws_pgv/config/pgv_localization.yaml`
+
+Symptom: Robot heading is exactly 180° inverted when localized by PGV.
+
+- Likely causes:
+  - The parameter `pgv_camera_mount_yaw_deg` is incorrect. The `pgv_localizer` node calculates heading as `robot_yaw = pgv_angle - pgv_camera_mount_yaw_deg` by default.
+  - Check if `odom_flip_180` is mistakenly enabled/disabled for your hardware base.
+- Fix: Change `pgv_camera_mount_yaw_deg` from `0.0` to `180.0` (or vice versa) in `pgv_localization.yaml`.
+
+Symptom: PGV ignores tags even when passing directly over them.
+
+- Likely causes:
+  - The reader timestamp is stale (`age > max_reader_age_s`). Check the system clock and RS-485 latency.
+  - The tag ID is missing from `tag_map.yaml`. (Tag 0 is intentionally ignored as it represents floor/tape).
+- Commands:
+```bash
+ros2 topic echo /pgv/tag
+ros2 topic echo /diagnostics
+```
+
+---
+
+### 17.8 Common TF Issues
 
 Symptom: pose lookups fail between `map` and base frame.
 

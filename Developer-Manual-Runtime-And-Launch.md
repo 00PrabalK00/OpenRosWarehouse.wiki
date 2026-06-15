@@ -231,6 +231,9 @@ All nodes in Groups 1–6 are started simultaneously by `LaunchDescription`. The
 | `navigation_arbitrator` | `next_ros2ws_core` | `src/next_ros2ws_core/src/navigation_arbitrator.py` | Serializes public navigation ingress |
 | `control_mode_manager` | `next_ros2ws_core` | `src/next_ros2ws_core/src/control_mode_manager.py` | Canonical `/control_mode` publisher |
 | `mission_manager` | `next_ros2ws_core` | `src/next_ros2ws_core/src/mission_manager.py` | Zone mission sequencing |
+| `pgv_reader` | `next_ros2ws_pgv` | `src/next_ros2ws_pgv/src/pgv_reader.py` | P+F R3138 serial driver |
+| `pgv_localizer` | `next_ros2ws_pgv` | `src/next_ros2ws_pgv/src/pgv_localizer.py` | Tag-to-map pose translation |
+| `velocity_smoother` | `nav2_velocity_smoother` | — | Acceleration/jerk shaping and speed governor |
 | `safety_controller` | `next_ros2ws_core` | `src/next_ros2ws_core/src/safety_controller.py` | Final motion safety gate, E-stop |
 | `scan_merger` | `next_ros2ws_tools` | `src/next_ros2ws_tools/src/scan_merger.py` | Dual-LiDAR union scan and point cloud |
 | `shelf_detector` | `next2_shelf_simple` | `src/next2_shelf_simple/.../shelf_detector.py` | Reflector intensity shelf detection (optional) |

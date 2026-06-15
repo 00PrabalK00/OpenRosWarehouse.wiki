@@ -154,11 +154,14 @@ graph TD
     ROS2 --> CORE
     ROS2 --> WEB
     ROS2 --> TOOLS
+    ROS2 --> PGV
     ROS2 --> SHELF
     NAV2 --> CORE
+    NAV2 --> PGV
     TF --> CORE
     TF --> TOOLS
     TF --> SHELF
+    TF --> PGV
     FLASK --> WEB
     CV --> WEB
     CV --> TOOLS
@@ -494,6 +497,17 @@ The canonical source of truth for all topic and service names is `src/next_ros2w
 | `service_mission_start_sequence` | `/mission/start_sequence` |
 | `service_arbitrator_request_goal` | `/arbitrator/request_goal` |
 | `publisher_cmd_vel_manual` | `/cmd_vel_joy` |
+| `subscription_control_mode` | `/control_mode` |
+| `subscription_scan_overlay_primary` | `/scan_combined_cloud` |
+| `ui_speed_fallback_wheel_cmd_vel` | `/wheel_controller/cmd_vel_unstamped` |
+
+Shelf status topics (verified from launch file comments):
+- `shelf_detector` publishes to `/shelf/status_json` as `std_msgs/String` (JSON)
+- `shelf_geometric_refiner` reads `/shelf/status_json` and publishes `/shelf/refined_status_json`
+- `zone_manager` reads `/shelf/refined_status_json`
+
+Using `std_msgs/String` for shelf status decouples shelf detection from the custom message definitions.
+| `/cmd_vel_joy` |
 | `subscription_control_mode` | `/control_mode` |
 | `subscription_scan_overlay_primary` | `/scan_combined_cloud` |
 | `ui_speed_fallback_wheel_cmd_vel` | `/wheel_controller/cmd_vel_unstamped` |

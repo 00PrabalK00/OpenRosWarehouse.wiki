@@ -619,6 +619,52 @@ All endpoint names are the defaults from `topic_catalog.py`. Any deployment that
 
 ---
 
+### `velocity_smoother` (Nav2)
+
+**Source:** `nav2_velocity_smoother`
+
+**Purpose:** Shapes linear and angular velocity commands to respect acceleration and jerk limits. In this system, it also acts as a dynamic speed governor controlled by `zone_manager`.
+
+**Key Parameters (from `nav2_params.yaml`):**
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| `smoothing_frequency` | `20.0` | Output command rate |
+| `max_velocity` | `[1.5, 0.0, 1.5]` | Global ceiling |
+| `max_accel` | `[1.0, 0.0, 1.5]` | Forward acceleration limit |
+| `max_decel` | `[-1.5, 0.0, -1.5]` | Hard braking limit |
+
+**Services Subscribed (by zone_manager):**
+
+| Name | Type | Purpose |
+|------|------|---------|
+| `/velocity_smoother/set_parameters` | `rcl_interfaces/SetParameters` | `zone_manager` pushes `max_velocity` updates here when entering speed-limited zones. |
+
+---
+
+### `next_ros2ws_pgv` (Package)
+
+**Purpose:** High-precision localization using floor-mounted Matrix Tags. Corrects AMCL drift by providing absolute pose updates whenever a tag is detected.
+
+#### `pgv_reader`
+- **Role:** RS-485 driver for the P+F R3138 reader.
+- **Topics:** `/pgv/pose`, `/pgv/tag`, `/pgv/code_detected`.
+
+#### `pgv_localizer`
+- **Role:** Translates raw camera-relative tag detections into map-frame robot poses.
+- **Topics:** `/pgv/corrected_pose`, `/initialpose`.
+- **Logic:** Looks up detected tag ID in `tag_map.yaml`, applies `base_link -> pgv_link` extrinsic transform, and publishes a `PoseWithCovarianceStamped`.
+
+#### `tag_map_server`
+- **Role:** Publishes visualization markers for all known tags in the map.
+- **Topics:** `/pgv/tag_markers` (`MarkerArray`).
+
+#### `pgv_diagnostics`
+- **Role:** Reports hardware and localization health to `/diagnostics`.
+- **Checks:** Serial port connectivity, stale readings, unknown tag IDs.
+
+---
+
 ### `scan_merger` (Tools)
 
 **Package:** `next_ros2ws_tools`
