@@ -175,6 +175,7 @@ From the `Relocate` screenshot, the relocation menu includes:
 - `Manual`
 - `Auto`
 - `MAR`
+- `PGV`
 
 Use relocation when the robot pose is missing, wrong, or unstable.
 
@@ -184,7 +185,11 @@ Use this when the operator wants to manually set or assist the robot pose.
 
 ### Auto Relocate
 
-Use this when the system should attempt automatic localization recovery.
+Use this when the system should attempt automatic localization recovery using LiDAR scan matching (`auto_reloc` service).
+
+### PGV Relocate (Matrix Tag)
+
+Use this when the PGV localization stack is enabled. If the robot is positioned directly over a known Matrix Tag on the floor, the system will automatically read the tag, calculate the absolute pose from the tag map, and jump the robot's localization (`/initialpose`) to the exact real-world coordinates. This completely corrects any accumulated odometry drift.
 
 ### MAR
 
